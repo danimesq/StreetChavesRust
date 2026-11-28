@@ -2,6 +2,11 @@ name: Linux Release
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g. v0.1.0). Leave blank to upload a test artifact only.'
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -51,14 +56,16 @@ jobs:
           tar -C package -czf StreetChavesRust-linux-amd64.tar.gz StreetChavesRust
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: main
           generate_release_notes: true
           files: StreetChavesRust-linux-amd64.tar.gz
 
       - name: Upload package artifact for manual runs
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag == ''
         uses: actions/upload-artifact@v4
         with:
           name: StreetChavesRust-linux-amd64
