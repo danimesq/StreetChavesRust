@@ -493,3 +493,46 @@ StreetChaves project sources:
 - [Fixed 28 ms simulation clock](fixed-timestep-clock.md) — logical tick contract.
 - [Headless FightSimulation](headless-fight-simulation.md) — current simulation boundary and limitations.
 - [Pascal reference trace harness](pascal-reference-trace-harness.md) — deterministic evidence and replay research.
+
+
+## 10A. Nintendo 3DS and community-network compatibility addendum (2026-11-28)
+
+The 3DS is now a planned first console consumer of the multiplayer architecture. This does not change the recommendation that Iroh remain outside the deterministic game core.
+
+### Platform networking layers
+
+The 3DS homebrew environment exposes:
+- **SOC sockets** through libctru and the ctru-rs `Soc` service for IP networking;
+- a separate **UDS** service for local wireless communication between nearby consoles;
+- HTTP/SSL-related services for platform-specific requests where appropriate.
+
+The ctru-rs service documentation warns that service handles must remain alive for the lifetime of the associated functionality; `Soc` is the service that enables socket communication. This lifetime should be owned by Foundation's platform adapter, not by StreetChaves gameplay code.
+
+A 3DS-specific Iroh feasibility spike must verify the exact selected Iroh release and dependency tree, rather than assuming desktop compatibility carries over. In particular, test the target build, Tokio task/thread behavior, UDP send/receive through SOC, DNS, TLS/certificate verification, secure entropy, QUIC, relay fallback, timers, memory and socket shutdown on both original 3DS and New 3DS hardware.
+
+### Direct Iroh vs a gateway
+
+Preferred experiment: run the same Iroh endpoint directly on 3DS and desktop, using the StreetChaves ALPN and the existing host-authoritative message protocol.
+
+Fallback experiment: if direct Iroh cannot run acceptably, use a small gateway. The 3DS connects through a transport proven on SOC; the gateway translates that connection to Iroh or to a server-side match process. This adds an explicit trust and latency boundary and is **not** direct Iroh interoperability. Keep messages, match authority and game simulation transport-neutral so this fallback does not fork game rules.
+
+### Pretendo is not a generic Iroh alternative
+
+[Pretendo Network](https://pretendo.network/) recreates Nintendo Network services for supported games. Its developer documentation describes NEX, PRUDP and RMC, with game-specific protocol work and server-side libraries. It does not automatically provide a generic lobby/matchmaking API for new homebrew titles.
+
+Treat it as a possible interoperability/community collaboration track:
+- study the documented NEX/PRUDP/RMC stack;
+- ask maintainers whether a homebrew title integration or compatible service is appropriate;
+- keep StreetChaves' own protocol/backend independent;
+- do not require Nimbus, PNID or Pretendo patches for the game's own server connection.
+
+The 2024 shutdown of official Nintendo Network services did not disable general homebrew Internet access. Nintendo's support documentation also distinguishes local StreetPass communication from retired online-dependent SpotPass functionality. Do not depend on Nintendo's retired online services or SpotPass.
+
+References:
+- [ctru-rs networking services](https://rust3ds.github.io/ctru-rs/crates/ctru/services/soc/index.html)
+- [libctru SOC socket service](https://github.com/devkitPro/libctru/blob/master/libctru/include/3ds/services/soc.h)
+- [Pretendo developer documentation](https://developer.pretendo.network/)
+- [Pretendo protocol/network research](https://pretendo.network/docs/network-dumps)
+- [Nintendo 3DS online-service discontinuation](https://pt-americas-support.nintendo.com/app/answers/detail/a_id/63230/p/605/c/950)
+- [3DS Hacks Guide FAQ](https://3ds.hacks.guide/faq.html)
+- [Iroh 1.5.0 API documentation](https://docs.rs/iroh/1.5.0/iroh/)
