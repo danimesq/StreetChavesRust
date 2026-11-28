@@ -9,6 +9,8 @@ This directory records the research and engineering decisions for an independent
 
 ## Architecture
 
+- [Nintendo 3DS game experience](nintendo-3ds-game-experience.md): dual-screen design inspirations, lower-screen fighter-corner concepts, touchscreen interactions, stereoscopic presentation and optional 3DS-specific features. StreetChavesRust consumes Foundation capabilities and does not implement a second 3DS backend.
+
 - [Rust Gaming Eclipse integration plan](rust-gaming-eclipse.md): StreetChaves as an independent consumer, Foundation integration gates, optional Bevy/Rapier evaluation, and the future ImpossibleEngine migration boundary.
 
 - [CHS screen and game-flow status](CHS-SCREEN-STATUS.md): exact `CHS_*` implementation status, remaining original systems and direct source/resource links.
