@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: libsdl-org/SDL
-          ref: stable
+          ref: release-3.4.20
           path: SDL3
 
       - name: Build and install SDL3
