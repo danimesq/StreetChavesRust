@@ -1,0 +1,66 @@
+name: Linux Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout StreetChavesRust
+        uses: actions/checkout@v4
+
+      - name: Checkout original game resources
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/OpenStreetChaves
+          path: OpenStreetChaves
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl3-dev
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build native amd64 release
+        run: cargo build --release --features native-foundation --bin street-chaves-native
+
+      - name: Package executable and game resources
+        run: |
+          mkdir -p package/StreetChavesRust
+          cp target/release/street-chaves-native package/StreetChavesRust/
+          cp -a OpenStreetChaves/Cenarios OpenStreetChaves/Lutadores OpenStreetChaves/Dados OpenStreetChaves/Sons OpenStreetChaves/Musicas OpenStreetChaves/Falas OpenStreetChaves/Embutidos package/StreetChavesRust/
+          cp OpenStreetChaves/LICENSE package/StreetChavesRust/OPENSTREETCHAVES-LICENSE
+          cat > package/StreetChavesRust/README-LINUX.txt <<'EOF'
+          StreetChavesRust Linux x86_64 build
+
+          Run:
+            ./street-chaves-native --game-root . --stage 1 --p1 1 --p2 4
+
+          This package bundles the original OpenStreetChaves game resources.
+          Resource/license details are in OPENSTREETCHAVES-LICENSE.
+          EOF
+          tar -C package -czf StreetChavesRust-linux-amd64.tar.gz StreetChavesRust
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: StreetChavesRust-linux-amd64.tar.gz
+
+      - name: Upload package artifact for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreetChavesRust-linux-amd64
+          path: StreetChavesRust-linux-amd64.tar.gz
+          retention-days: 14
