@@ -214,3 +214,82 @@ The experience can be considered validated when:
 - [Nintendo 3DS family feature comparison](https://www.nintendo.com/eu/media/downloads/systems_7/nintendo_3ds_24/3DS_Family_PDF_table_enGB.pdf)
 - [Nintendo: StreetPass feature overview](https://en-americas-support.nintendo.com/app/answers/detail/a_id/404/p/50/c/950)
 - [Nintendo: discontinuation of online services](https://pt-americas-support.nintendo.com/app/answers/detail/a_id/63230/p/605/c/950)
+
+
+## 🌈 4.7 Online, community networks and multiplayer
+
+The end of Nintendo's official 3DS online services does **not** mean homebrew applications can no longer use the Internet. The shutdown ended Nintendo Network's official online game services and related functions; homebrew Internet access and independently operated services are separate. StreetChaves must not depend on Nintendo's retired matchmaking, account, leaderboard or cloud infrastructure.
+
+There are four distinct routes worth keeping separate:
+
+| Route | Best use | Status |
+|---|---|---|
+| 3DS local wireless / UDS | Nearby console-to-console versus, local lobby or direct transfer | Foundation feasibility and hardware test required |
+| Homebrew Internet sockets | Connect to a StreetChaves-operated service or relay | Feasible platform route through Foundation; protocol/service not implemented |
+| Pretendo Network | Community replacement for compatible Nintendo Network services and research/interoperability | Not a generic homebrew-game backend; game-specific support would be needed |
+| Iroh | Encrypted P2P transport, direct connectivity and relay fallback | Leading cross-platform candidate; direct 3DS compatibility is an open spike |
+
+### 🌈 Pretendo is an ecosystem to investigate, not a drop-in matchmaking API
+
+[Pretendo Network](https://pretendo.network/) recreates Nintendo Network services for supported 3DS and Wii U titles. Its developer documentation covers NEX, PRUDP and RMC, and provides server-side libraries and protocol documentation. Existing-game support is specific to the protocols and services implemented for each title.
+
+StreetChaves must therefore **not** assume that installing Nimbus, creating a PNID or selecting Pretendo automatically gives a new homebrew title matchmaking, friend lists, rankings or a server. The initial plan is:
+
+1. Study Pretendo's NEX / PRUDP / RMC documentation and distinguish shared protocol components from title-specific behavior.
+2. Ask the Pretendo community whether a homebrew title or a separately operated game service can interoperate with any reusable component. Do not imply endorsement or support before maintainers confirm it.
+3. Keep the StreetChaves game protocol and backend independent so the game can work with its own server even if Pretendo integration is unavailable.
+4. Add a Pretendo-specific adapter only if a concrete, documented integration path is accepted and tested.
+
+Do not require Nimbus, Luma game patches, PNID or Nintendo account state for ordinary StreetChaves homebrew networking. They are part of the Pretendo compatibility setup for its supported services, not a prerequisite for the game's own socket connection.
+
+References:
+- [Pretendo Network](https://pretendo.network/)
+- [Pretendo developer documentation](https://developer.pretendo.network/)
+- [Pretendo network dumps and game-specific protocol research](https://pretendo.network/docs/network-dumps)
+- [3DS Hacks Guide FAQ: homebrew Internet access and alternate services](https://3ds.hacks.guide/faq.html)
+
+### 🌈 Iroh: attempt a real 3DS port, with a bridge fallback
+
+The existing [Iroh multiplayer study](iroh-multiplayer-study-pr31.md) remains the main specification for match topology, protocol, authority, tick/input sequencing, security and diagnostics. This 3DS design extends that study; it does not replace it.
+
+The 3DS homebrew stack exposes socket networking through libctru's SOC service, and ctru-rs provides a `Soc` service handle for the lifetime of socket communication. The 3DS also has a separate UDS local-wireless service. This provides a credible native networking foundation, but does **not** prove that the complete current Iroh dependency tree works on ARMv6K/Horizon OS.
+
+Iroh uses QUIC, UDP connectivity, TLS-based endpoint identity, hole punching and relay fallback. A direct 3DS build must prove all of the following against a pinned Iroh release:
+
+- `armv6k-nintendo-3ds` compilation of Iroh and its transitive dependencies;
+- the selected Tokio/runtime configuration and task/thread behavior;
+- UDP socket creation, bind, send/receive, timeout and close through SOC;
+- DNS/address lookup, relay connectivity and TLS/certificate validation;
+- a cryptographically secure random source for endpoint keys and protocol nonces;
+- QUIC handshake, direct path and relay-only path on real networks;
+- bounded memory, stack, queue and packet sizes on original 3DS and New 3DS hardware.
+
+Do not assume that the presence of `std::net` or a successful crate build proves end-to-end QUIC support. The target's `std` support is partial, and the network stack, threading, TLS, entropy, timing and UDP behavior need separate validation.
+
+**Fallback if direct Iroh is not viable:** keep the same transport-neutral StreetChaves message protocol and investigate a small gateway/bridge. The 3DS would connect using a transport proven on SOC (for example, a narrowly scoped TCP/TLS or custom UDP protocol); the gateway would connect onward to Iroh peers or a match service. This is an explicit protocol bridge, not a claim that the 3DS endpoint itself speaks Iroh QUIC. Document the extra hop, trust boundary, latency and operational dependency.
+
+For a first experiment, do not add `iroh-gossip`, public matchmaking, rollback or host migration. Prove a 1v1 host-authoritative match with manual invitation, bounded messages and a stable protocol version first.
+
+### 🌈 UDS and StreetPass are not the same feature
+
+The 3DS UDS service can be investigated for direct local-wireless multiplayer and nearby device discovery. StreetPass is a separate asynchronous exchange experience. A StreetPass-inspired challenge/ghost exchange would require its own feasibility study and must not be described as already provided by UDS.
+
+A received challenge, replay or ghost is untrusted data:
+- validate schema, lengths, build/data compatibility, fighter and stage IDs;
+- never execute received code or native add-ons;
+- bound replay duration and resource references;
+- keep exchange opt-in;
+- do not include personal identifiers or precise location.
+
+Nintendo's 2024-04-08 shutdown notice distinguishes internet-dependent online functionality from local StreetPass communication. Do not plan around SpotPass or official online game servers. Pretendo and privately operated services are independent community infrastructure, with their own compatibility and availability limits.
+
+### 🌈 Network implementation order for StreetChaves
+
+1. Keep `FightSimulation` transport-neutral and host-authoritative.
+2. Add a fake/in-memory transport and protocol tests on desktop.
+3. Use Foundation's local-wireless or socket capability for a 3DS networking smoke test.
+4. Attempt direct Iroh compilation and a two-device test on the 3DS.
+5. If Iroh is viable, use the same Iroh adapter on desktop and 3DS; otherwise prototype the explicit gateway path.
+6. Add Pretendo interop only after a game-specific technical path and maintainer/community agreement are established.
+
+The game must remain fully playable offline. Network availability, Pretendo status, Iroh relay availability and optional UDS support must never gate the local single-player experience.
