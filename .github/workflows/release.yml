@@ -30,7 +30,28 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libsdl3-dev
+          sudo apt-get install -y build-essential pkg-config cmake ninja-build \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev \
+            libxt-dev libxv-dev libxkbcommon-dev libwayland-dev \
+            libwayland-egl-backend-dev libgl-dev libegl-dev libdbus-1-dev libudev-dev
+
+      - name: Checkout SDL3 source
+        uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: stable
+          path: SDL3
+
+      - name: Build and install SDL3
+        run: |
+          cmake -S SDL3 -B SDL3/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF
+          cmake --build SDL3/build --parallel
+          sudo cmake --install SDL3/build
+          sudo ldconfig
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
