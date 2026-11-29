@@ -91,7 +91,7 @@ BasicInfo:
   Logo: Homebrew
 
 TitleInfo:
-  UniqueId: 0xC0FFEE
+  UniqueId: 0x0409
   Category: Application
 
 Option:
