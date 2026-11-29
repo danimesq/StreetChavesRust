@@ -107,10 +107,33 @@ Or copy the .3dsx to a folder such as sd:/3ds/StreetChavesRust/ and launch it th
 - PICA200/citro3d acceleration, stereo rendering, persistent save data and RomFS packaging remain future work.
 - No physical-device execution result is claimed until the .3dsx has been run on an actual console.
 
-## 🌈 .3dsx versus a cartridge-style .3ds
+## 🌈 .3dsx, .cia and cartridge-style .3ds
 
-Rust3DS's cargo-3ds build creates a .3dsx homebrew executable. A .3ds file is a CCI/NCSD container, so it requires an additional Makerom packaging step with a CXI/NCCH executable and metadata such as an icon and banner. Test-target CCI/CIA images are possible for homebrew workflows; they are not the same as a retail-signed cartridge image. The Rust source compilation and the image packaging are two separate stages.
+Rust3DS's cargo-3ds build creates a .3dsx homebrew executable from the target ELF. A .3ds file is a CCI/NCSD container, so it requires an additional Makerom packaging step. Makerom can also create an installable CIA container.
+
+A helper is included:
+
+~~~sh
+cargo +nightly 3ds build \
+  --bin street-chaves-3ds-smoke \
+  --features nintendo-3ds \
+  --release
+
+# Requires 3DSGuy/Project_CTR makerom on PATH.
+bash scripts/package-nintendo-3ds-images.sh
+~~~
+
+It looks for Cargo's target ELF and produces:
+
+~~~text
+dist/3ds-images/street-chaves-3ds-smoke.3ds
+dist/3ds-images/street-chaves-3ds-smoke.cia
+~~~
+
+The helper uses Makerom's **test target** (-target t) and the default homebrew access-descriptor template. It can optionally use the SMDH metadata emitted alongside the ELF and a caller-supplied banner BNR. The helper is not part of the successful cross-build CI yet; run it on a host with Makerom installed to verify your packaging environment.
+
+A CCI .3ds image is a game-card container, but a test-target CCI is not a retail-signed Nintendo cartridge. Makerom documents the retail target as incomplete; this flow does not create production-signed game cards or authorize writing to a factory cartridge. For normal homebrew use, .3dsx remains the simplest route; a test-target CIA is the installable-package route for an appropriately configured homebrew environment.
 
 - [cargo-3ds](https://github.com/rust3ds/cargo-3ds)
-- [Makerom](https://github.com/3DSGuy/Project_CTR/blob/master/makerom/README.md)
+- [Makerom formats and target modes](https://github.com/3DSGuy/Project_CTR/blob/master/makerom/README.md)
 - [NCSD/CCI format](https://www.3dbrew.org/wiki/NCSD)
