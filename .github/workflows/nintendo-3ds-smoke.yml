@@ -75,9 +75,7 @@ jobs:
           ARCHIVE="$RUNNER_TEMP/3dstool_linux_x86_64.tar.gz"
           INSTALL_DIR="$RUNNER_TEMP/3dstool"
           mkdir -p "$INSTALL_DIR"
-          curl --fail --location --retry 3 \\
-            "https://github.com/dnasdw/3dstool/releases/download/$VERSION/3dstool_linux_x86_64.tar.gz" \\
-            --output "$ARCHIVE"
+          curl --fail --location --retry 3 "https://github.com/dnasdw/3dstool/releases/download/$VERSION/3dstool_linux_x86_64.tar.gz" --output "$ARCHIVE"
           tar -xzf "$ARCHIVE" -C "$INSTALL_DIR"
           TOOL_BIN="$(find "$INSTALL_DIR" -type f -name 3dstool -print -quit)"
           test -n "$TOOL_BIN"
