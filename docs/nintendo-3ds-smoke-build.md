@@ -1,30 +1,70 @@
-# 🌈 StreetChavesRust Nintendo 3DS Foundation smoke build
+# 🌈 StreetChavesRust on Nintendo 3DS
 
-**Status:** consumer smoke application; CI cross-build verified. This is not yet the complete StreetChaves game port.
+**Status:** the StreetChaves consumer now connects the real fight simulation, two-display presentation and Foundation's generic WAV audio banks. The target cross-build and physical-device test remain separate validation gates.
 
-**Build evidence (2026-11-28):** the dedicated GitHub Actions consumer cross-build completed successfully for `armv6k-nintendo-3ds` and uploaded `street-chaves-3ds-smoke`. This verifies that StreetChavesRust can consume the Foundation 3DS host and produce a valid `.3dsx`. It does not mean the complete fighting game is ported or that the result has been run on physical hardware.
+## 🌈 What the 3DS executable does
 
-- [Successful StreetChaves 3DS consumer build](https://github.com/danimesq/StreetChavesRust/actions/runs/46206596488)
+The binary street-chaves-3ds-smoke is no longer just a rectangle/CLI smoke test. It:
 
-For a manual SD-card test, copy the downloaded `street-chaves-3ds-smoke.3dsx` to a folder such as `sd:/3ds/StreetChavesRust/` and launch it through Homebrew Launcher. Press START to exit. The audio backend is intentionally unavailable in this slice, so no DSP firmware is required.
+- Creates the actual FightSimulation using the existing combat runtime and fixed 28 ms tick scheduler.
+- Starts Chaves as P1 and Quico as a CPU-controlled P2.
+- Uses the existing StreetChaves fight presentation bridge to render the current simulation snapshot.
+- Shows the fight, stage and HUD on the upper 400×240 screen.
+- Shows a different compact combat panel on the lower 320×240 touchscreen: fighter names, health, charge, tick count and a control legend.
+- Loads the user's local Pascal stage, fighter spritesheets, fighter INI metadata, effect sprites, music and WAV banks when the configured game-data directory is present.
+- Falls back to the built-in training stage and vector fighters when original game data is not present.
+- Routes local WAV resources through Foundation's shared decoder and the 3DS NDSP backend.
 
+The lower screen is intentionally a separate view of the same fight state, not a duplicate of the upper image.
 
-## 🌈 Boundary
+## 🌈 Controls
 
-StreetChavesRust consumes the Nintendo 3DS host from RustMultiConsoleFoundation. This repository does not import the ctru crate, ctru-sys, libctru, citro3d or framebuffer APIs directly.
+| 3DS control | Action |
+|---|---|
+| D-pad / Circle Pad | Move and direction input |
+| A | Punch |
+| B | Kick |
+| X | Strong attack |
+| Y | Special/action slot |
+| L | Preview Quico victory voice A |
+| R | Preview Quico victory voice B |
+| START | Exit |
 
-The optional Cargo feature nintendo-3ds activates the Foundation 3DS host only for target_os = horizon. The street-chaves-3ds-smoke binary is a first consumer test of:
-- Foundation host initialization;
-- the two display IDs and their independent coordinate spaces;
-- Foundation drawing commands on the upper and lower screens;
-- normalized touchscreen/button input;
-- application lifecycle and VBlank pacing.
+L/R use the existing Pascal victory voice bank for character 4 (Quico). These buttons are auxiliary previews and are not part of the four main combat slots.
 
-It draws an arcade-inspired placeholder composition. It does not yet run the complete fight simulation or load the game's original sprite/audio assets.
+## 🌈 Local game data and audio
 
-## 🌈 Build on a 3DS development host
+The executable looks for the user's own game data at:
 
-Install devkitPro's 3DS toolchain and Rust3DS tooling. Follow the [Rust3DS getting-started guide](https://github.com/rust3ds/ctru-rs/wiki/Getting-Started).
+~~~text
+sdmc:/3ds/StreetChaves/game/
+~~~
+
+The directory should contain the original resource layout, including files referenced by Dados/Recursos.ini and fighter/stage metadata such as:
+
+~~~text
+Dados/Recursos.ini
+Dados/Jogo.ini
+Dados/Lutadores/C01.ini
+Dados/Lutadores/C04.ini
+Dados/Cenarios/Cenario-01.ini
+Lutadores/
+Cenarios/
+Efeitos/
+Sons/
+Musicas/
+Falas/
+~~~
+
+The actual filenames and numbering are read from Recursos.ini, C01.ini, C04.ini, Som.ini, Chaves.ini and the selected stage INI. The test selects stage 1, Chaves (C01) and Quico (C04).
+
+For NDSP sound output, the console also needs the DSP firmware dump at sdmc:/3ds/dspfirm.cdc. Use DSP1 on your own 3DS to dump it. Without the firmware, the game and both screens still run but sound output is unavailable. Without the local game folder, the executable uses vector fighters and a training stage and has no original game voices/music to play.
+
+The repository does not package extracted sprites, music, voices or DSP firmware. The executable reads the user's local files at runtime.
+
+## 🌈 Build
+
+Install devkitPro's 3DS toolchain and Rust3DS tooling:
 
 ~~~sh
 sudo dkp-pacman -S 3ds-dev
@@ -32,7 +72,7 @@ rustup toolchain install nightly
 cargo install --locked cargo-3ds
 ~~~
 
-Build the consumer smoke app:
+Build from the StreetChavesRust repository root:
 
 ~~~sh
 cargo +nightly 3ds build \
@@ -41,13 +81,13 @@ cargo +nightly 3ds build \
   --release
 ~~~
 
-Expected artifact:
+Expected file:
 
 ~~~text
 target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
 ~~~
 
-To send and run it through the Rust3DS 3dslink path, with the console's homebrew network loader active:
+With the 3DS homebrew network loader active, it can also be sent using:
 
 ~~~sh
 cargo +nightly 3ds run \
@@ -57,20 +97,20 @@ cargo +nightly 3ds run \
   --release
 ~~~
 
-## 🌈 Expected display test
+Or copy the .3dsx to a folder such as sd:/3ds/StreetChavesRust/ and launch it through Homebrew Launcher. START exits.
 
-- Upper screen: two fighter-like blocks, health bars and a small animated centre marker.
-- Lower screen: four independent panels and a touch-position marker.
-- START exits the application.
+## 🌈 What is still not complete
 
-The first successful cross-build proves only that the Rust3DS compiler/linker and dependencies produced a .3dsx. The physical 3DS must still verify framebuffer rotation, color channels, screen swaps, touchscreen coordinates and frame pacing.
+- The simulation is connected, but this is not yet the complete original game port. Campaign menus, attract mode, character select and all original game states are not yet wired into this 3DS binary.
+- The default fighter fallback is vector art. Original sprites require the user's local files and still need visual hardware validation.
+- NDSP PCM playback is implemented at the Foundation host layer. Original music and voices require local WAVs and the DSP firmware dump.
+- PICA200/citro3d acceleration, stereo rendering, persistent save data and RomFS packaging remain future work.
+- No physical-device execution result is claimed until the .3dsx has been run on an actual console.
 
-## 🌈 Next game integration steps
+## 🌈 .3dsx versus a cartridge-style .3ds
 
-1. Replace placeholder rectangles with a validated StreetChaves title/select or fight scene.
-2. Load a small, legally approved/test asset through Foundation's texture registration API.
-3. Connect the normalized 3DS controls to StreetChaves' existing logical input representation.
-4. Add NDSP audio through Foundation after DSP initialization/firmware handling is implemented.
-5. Only then attempt to compile and run the larger game loop on the target.
+Rust3DS's cargo-3ds build creates a .3dsx homebrew executable. A .3ds file is a CCI/NCSD container, so it requires an additional Makerom packaging step with a CXI/NCCH executable and metadata such as an icon and banner. Test-target CCI/CIA images are possible for homebrew workflows; they are not the same as a retail-signed cartridge image. The Rust source compilation and the image packaging are two separate stages.
 
-The Foundation dependency points to its feat/nintendo-3ds-platform-graphics branch while this implementation is under review. Update it to a released/tagged revision after the Foundation PR is merged.
+- [cargo-3ds](https://github.com/rust3ds/cargo-3ds)
+- [Makerom](https://github.com/3DSGuy/Project_CTR/blob/master/makerom/README.md)
+- [NCSD/CCI format](https://www.3dbrew.org/wiki/NCSD)
