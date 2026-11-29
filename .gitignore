@@ -1,0 +1,8 @@
+# 🌈 Rust outputs
+/target/
+
+# 🌈 Locally staged Nintendo 3DS resources (kept out of Git; bundled by CI)
+/romfs/
+
+# 🌈 Generated homebrew images
+/dist/3ds-images/

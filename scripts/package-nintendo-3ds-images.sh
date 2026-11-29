@@ -56,7 +56,7 @@ command -v "${MAKEROM_BIN}" >/dev/null 2>&1 || die \
     "Makerom was not found. Install 3DSGuy/Project_CTR makerom and put it on PATH (or set MAKEROM=/path/to/makerom)."
 
 command -v "${ROMFS_TOOL}" >/dev/null 2>&1 || die \
-    "3dstool was not found. Install devkitPro 3dstools and put it on PATH (or set 3DSTOOL=/path/to/3dstool)."
+    "3dstool was not found. Install dnasdw/3dstool and put it on PATH (or set THREEDSTOOL=/path/to/3dstool)."
 
 [[ -f "${ROMFS_DIR}/game/Dados/Recursos.ini" ]] || die \
     "Bundled game resources are missing under ${ROMFS_DIR}/game. Run scripts/stage-nintendo-3ds-romfs.sh first."
