@@ -8,12 +8,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use std::path::Path;
 
     use foundation_platform_3ds::{RuntimeConfig, ThreeDsHost};
-    use street_chaves::chaves_specials::ChavesSpecialContext;
-    use street_chaves::combat_runtime::{
-        BodyBox, CombatState, FighterState, VictoryAnimationContext, ACTION_IDLE, FORCE_WEAK,
-        SIDE_LEFT, SIDE_RIGHT,
-    };
-    use street_chaves::fight_simulation::{FightSimulation, FightSimulationConfig};
     use street_chaves::input::Button;
     use street_chaves::native_foundation::FightPresentationHost;
 
@@ -37,8 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let game_root = Path::new(GAME_ROOT);
     if game_root.join("Dados/Recursos.ini").is_file() {
-        let messages =
-            presentation.load_original_game(game_root, 1, [1, 4], &mut fight, true);
+        let messages = presentation.load_original_game(game_root, 1, [1, 4], &mut fight, true);
         // Keep startup diagnostics available to a debugger without opening a
         // second console that would steal one of the LCD framebuffers.
         for message in messages {
@@ -137,10 +130,7 @@ fn build_fight() -> street_chaves::fight_simulation::FightSimulation {
         game_state: 7,
         camera_x: 0.0,
         clock_stopped: false,
-        fighters: [
-            fighter(1, SIDE_RIGHT, 132.0),
-            fighter(4, SIDE_LEFT, 268.0),
-        ],
+        fighters: [fighter(1, SIDE_RIGHT, 132.0), fighter(4, SIDE_LEFT, 268.0)],
         effects: Default::default(),
         pending_sound: None,
         screen_flash: 0,
