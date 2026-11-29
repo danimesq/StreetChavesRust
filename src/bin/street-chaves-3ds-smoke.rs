@@ -21,10 +21,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
 
-    println!("StreetChavesRust / Foundation 3DS host initialized.");
-    println!("Top display: 400x240. Touch display: 320x240.");
-    println!("Press START to exit.");
-
+    // The test is intentionally visual: do not initialize ctru's virtual text
+    // console here, because that would take ownership of a screen framebuffer.
     loop {
         if !runtime.host().main_loop() {
             break;
