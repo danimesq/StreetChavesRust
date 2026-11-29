@@ -75,12 +75,44 @@ fi
 
 CCI_PATH="${OUTPUT_DIR}/${BIN_NAME}.3ds"
 CIA_PATH="${OUTPUT_DIR}/${BIN_NAME}.cia"
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf -- "${TEMP_DIR}"' EXIT
+RSF_PATH="${TEMP_DIR}/${BIN_NAME}.rsf"
+
+# Makerom requires an RSF when it builds NCCH directly from an ELF, even when
+# -desc supplies the standard access-descriptor template. Keep only the
+# metadata and DirectSdmc access this homebrew consumer needs.
+cat > "${RSF_PATH}" <<'RSF'
+BasicInfo:
+  Title: "Street Chaves Rust"
+  CompanyCode: "00"
+  ProductCode: "CTR-P-SCHR"
+  ContentType: Application
+  Logo: Homebrew
+
+TitleInfo:
+  UniqueId: 0xC0FFEE
+  Category: Application
+
+Option:
+  UseOnSD: true
+  FreeProductCode: true
+  MediaFootPadding: false
+  EnableCrypt: false
+  EnableCompress: true
+
+AccessControlInfo:
+  FileSystemAccess:
+    - DirectSdmc
+RSF
 
 log "Input ELF: ${ELF_PATH}"
+log "Using homebrew RSF: ${RSF_PATH}"
 log "Creating test-target CCI/NCSD image: ${CCI_PATH}"
 "${MAKEROM_BIN}" \
     -f cci \
     -o "${CCI_PATH}" \
+    -rsf "${RSF_PATH}" \
     -target t \
     -exefslogo \
     -elf "${ELF_PATH}" \
@@ -91,6 +123,7 @@ log "Creating test-target installable CIA: ${CIA_PATH}"
 "${MAKEROM_BIN}" \
     -f cia \
     -o "${CIA_PATH}" \
+    -rsf "${RSF_PATH}" \
     -target t \
     -exefslogo \
     -elf "${ELF_PATH}" \
