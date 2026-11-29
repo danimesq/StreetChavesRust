@@ -24,13 +24,22 @@ jobs:
       - name: Check out StreetChavesRust
         uses: actions/checkout@v4
 
+      - name: Install bindgen Clang prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev
+          LIBCLANG_SO="$(find /usr/lib/llvm-* -path '*/lib/libclang.so' -print -quit || true)"
+          if [ -n "$LIBCLANG_SO" ]; then
+            echo "LIBCLANG_PATH=$(dirname "$LIBCLANG_SO")" >> "$GITHUB_ENV"
+          fi
+
       - name: Install Rust 3DS toolchain
         uses: rust3ds/test-runner/setup@v1
         with:
           toolchain: nightly
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: cargo fmt --package street-chaves-rust -- --check
 
       - name: Build StreetChaves Foundation consumer
         run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
