@@ -1,0 +1,16 @@
+# 🌈 Foundation-owned 3DS package configuration for StreetChavesRust.
+# Paths are relative to this file, as interpreted by Foundation.
+binary_name = "street-chaves-3ds-smoke"
+elf = "target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke"
+romfs_dir = "romfs"
+output_dir = "dist/3ds-images"
+
+makerom = "makerom"
+three_ds_tool = "3dstool"
+smdh = "target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.smdh"
+banner = "assets/3ds/banner.bnr"
+
+title = "Street Chaves Rust"
+company_code = "00"
+product_code = "CTR-P-SCHR"
+unique_id = "0x0409"
