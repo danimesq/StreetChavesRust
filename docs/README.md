@@ -13,6 +13,7 @@ This directory records the research and engineering decisions for an independent
 
 - [Rust Gaming Eclipse integration plan](rust-gaming-eclipse.md): StreetChaves as an independent consumer, Foundation integration gates, optional Bevy/Rapier evaluation, and the future ImpossibleEngine migration boundary.
 
+- [Secret menus, galleries, skins and unlockables](secret-menus-skins-and-unlocks.md): five-Down Music & Gallery easter egg, Konami Code Cheat Menu, music/stage/fighter/skin viewers, Acapulco content, Chapolin villain candidates, cheat isolation, unlock persistence and phased validation.
 - [CHS screen and game-flow status](CHS-SCREEN-STATUS.md): exact `CHS_*` implementation status, remaining original systems and direct source/resource links.
 - [Arcade credits, F1 settings, F2 remapping and CPU](arcade-credits-settings-and-ai.md): cabinet coin accounting, persisted F1 options, the shared platform-neutral physical-key map, CPU opponent integration and the current fidelity boundary.
 - [CPU AI source parity](cpu-ai-source-parity.md): all fifteen source `[IA]` scripts, the two original F1 difficulty formulas, projectile-aware CPU defense and Pascal RNG overload preservation.
