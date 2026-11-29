@@ -110,7 +110,7 @@ See [WebAssembly host and Foundation builds](docs/webassembly-host-and-assets.md
 
 The optional nintendo-3ds feature adds a StreetChaves consumer for the Foundation 3DS host. It runs the actual FightSimulation with a CPU-controlled opponent, renders the fight on the upper LCD and a live health/charge/control panel on the lower LCD, and loads the original Pascal spritesheets, stages, effects, music, sound banks and voice clips from the embedded RomFS. A matching SD-card folder can override those assets for modding. L/R preview Quico's two victory-voice variants when DSP firmware is available. The app and Foundation contain no direct framebuffer code. See [the Nintendo 3DS build and runtime guide](docs/nintendo-3ds-smoke-build.md).
 
-The CI stages the canonical runtime tree from OpenStreetChaves into RomFS before the build, so the .3dsx, CCI .3ds and .cia all contain the original game assets. Desktop still reads external folders alongside the executable or via --game-root. Makerom test-target images are homebrew packages, not retail-signed cartridges.
+The CI stages the canonical runtime tree from OpenStreetChaves into RomFS before the build. cargo-3ds creates the independent .3dsx; RustMultiConsoleFoundation owns the shared RomFS/RSF/Makerom packaging stage for test-target CCI .3ds and .cia images. StreetChavesRust supplies only its target metadata through Foundation3dsPackage.toml and invokes the Foundation CLI through scripts/package-nintendo-3ds-images.sh. Desktop still reads external folders alongside the executable or via --game-root. Makerom test-target images are homebrew packages, not retail-signed cartridges.
 
 ## Native startup and fight executable
 
