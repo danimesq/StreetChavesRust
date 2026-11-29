@@ -106,9 +106,11 @@ The build configuration is [FoundationWebBuild.toml](FoundationWebBuild.toml). I
 
 See [WebAssembly host and Foundation builds](docs/webassembly-host-and-assets.md) and [the web build guide](web/README.md) for checkout/build commands, resource IDs and current runtime limits.
 
-## Nintendo 3DS smoke consumer
+## Nintendo 3DS playable smoke consumer
 
-The optional nintendo-3ds feature adds a small street-chaves-3ds-smoke binary that consumes the two-display host from RustMultiConsoleFoundation. It contains no direct console SDK or framebuffer code. The current slice verifies a Foundation-backed top/bottom display composition and normalized touch/input; it is not yet the complete fighting game. See [the 3DS smoke build guide](docs/nintendo-3ds-smoke-build.md).
+The optional nintendo-3ds feature adds a StreetChaves consumer for the Foundation 3DS host. It runs the actual FightSimulation with a CPU-controlled opponent, renders the fight on the upper LCD and a live health/charge/control panel on the lower LCD, and can load local Pascal spritesheets and WAV banks from the SD card. L/R preview Quico's two local victory-voice variants when the original resource folder and DSP firmware are present. It contains no direct ctru/libctru or framebuffer code. See [the Nintendo 3DS build and runtime guide](docs/nintendo-3ds-smoke-build.md).
+
+For test-target CCI (.3ds) and CIA packaging from the Rust target ELF, install Makerom and run [scripts/package-nintendo-3ds-images.sh](scripts/package-nintendo-3ds-images.sh) after the .3dsx build. These are homebrew/test-key packages, not retail-signed cartridges.
 
 ## Native startup and fight executable
 
