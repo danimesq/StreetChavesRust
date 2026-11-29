@@ -6,8 +6,8 @@
 #[cfg(target_os = "horizon")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_platform_3ds::{
-        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput, Rect, Runtime,
-        RuntimeConfig, ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
+        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput, Rect, Runtime, RuntimeConfig,
+        ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
     };
 
     let host = ThreeDsHost::new()?;
@@ -123,7 +123,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(target_os = "horizon"))]
 fn main() {
-    eprintln!(
-        "This StreetChavesRust smoke binary targets armv6k-nintendo-3ds via Foundation."
-    );
+    eprintln!("This StreetChavesRust smoke binary targets armv6k-nintendo-3ds via Foundation.");
 }
