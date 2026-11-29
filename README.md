@@ -106,6 +106,10 @@ The build configuration is [FoundationWebBuild.toml](FoundationWebBuild.toml). I
 
 See [WebAssembly host and Foundation builds](docs/webassembly-host-and-assets.md) and [the web build guide](web/README.md) for checkout/build commands, resource IDs and current runtime limits.
 
+## Nintendo 3DS smoke consumer
+
+The optional nintendo-3ds feature adds a small street-chaves-3ds-smoke binary that consumes the two-display host from RustMultiConsoleFoundation. It contains no direct console SDK or framebuffer code. The current slice verifies a Foundation-backed top/bottom display composition and normalized touch/input; it is not yet the complete fighting game. See [the 3DS smoke build guide](docs/nintendo-3ds-smoke-build.md).
+
 ## Native startup and fight executable
 
 ```sh
