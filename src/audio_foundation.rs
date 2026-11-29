@@ -2,7 +2,9 @@
 //! StreetChaves owns INI parsing and sound IDs; Foundation owns WAV decode, mixer and device.
 
 use crate::fight_simulation::FightSimulation;
-use foundation_runtime::{AudioClipId, AudioClipRegistrar, AudioRequest, RuntimeError, RuntimeHost};
+use foundation_runtime::{
+    AudioClipId, AudioClipRegistrar, AudioRequest, RuntimeError, RuntimeHost,
+};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -76,8 +78,7 @@ impl FoundationAudioOutput {
                 .and_then(|bytes| {
                     host.register_wav_bytes(&bytes, volume)
                         .map_err(|error| error.to_string())
-                })
-            {
+                }) {
                 Ok(clip) => self.banks[bank.0].clips[index] = Some(clip),
                 Err(error) => warnings.push(format!("{}: {error}", path.display())),
             }
@@ -292,11 +293,19 @@ impl FoundationAudioOutput {
         self.play(host, layout.effects, slot)
     }
 
-    pub fn play_menu_music<H: RuntimeHost>(&self, host: &mut H, layout: &PascalAudioLayout) -> bool {
+    pub fn play_menu_music<H: RuntimeHost>(
+        &self,
+        host: &mut H,
+        layout: &PascalAudioLayout,
+    ) -> bool {
         self.play(host, layout.menu_music, 0)
     }
 
-    pub fn stop_menu_music<H: RuntimeHost>(&self, host: &mut H, layout: &PascalAudioLayout) -> bool {
+    pub fn stop_menu_music<H: RuntimeHost>(
+        &self,
+        host: &mut H,
+        layout: &PascalAudioLayout,
+    ) -> bool {
         self.stop(host, layout.menu_music, 0)
     }
 
