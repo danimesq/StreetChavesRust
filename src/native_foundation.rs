@@ -451,17 +451,6 @@ fn load_rgba_image(path: &Path) -> Result<RgbaImage, RuntimeError> {
         .map_err(|error| RuntimeError::Host(error.to_string()))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-#[cfg(not(target_arch = "wasm32"))]
-fn numbered_path(pattern: &str, number: usize) -> String {
-    let Some(start) = pattern.find('#') else {
-        return pattern.to_owned();
-    };
-    let width = pattern[start..].chars().take_while(|c| *c == '#').count();
-    let end = start + width;
-    format!("{}{:0width$}{}", &pattern[..start], number, &pattern[end..])
-}
-
 impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
     /// Apply the remapped P1 physical keyboard layout in the shared Foundation host.
     pub fn set_player_one_key_map(&mut self, map: PlayerOneKeyMap) {
