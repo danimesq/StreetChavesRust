@@ -22,8 +22,8 @@ use foundation_runtime::{AudioClipId, AudioRequest};
 use foundation_runtime::{
     AudioClipRegistrar, DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput,
     MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot,
-    PlayerOneKeyMap, Rect, RgbaImage,
-    RuntimeConfig, RuntimeError, RuntimeHost, TextureId, TextureRegistrar,
+    PlayerOneKeyMap, Rect, RgbaImage, RuntimeConfig, RuntimeError, RuntimeHost, TextureId,
+    TextureRegistrar,
 };
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
@@ -444,9 +444,8 @@ impl<H: RuntimeHost + TextureRegistrar + AudioClipRegistrar> FightPresentationHo
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_rgba_image(path: &Path) -> Result<RgbaImage, RuntimeError> {
-    let decoded = image::open(path).map_err(|error| {
-        RuntimeError::Host(format!("{}: {error}", path.display()))
-    })?;
+    let decoded = image::open(path)
+        .map_err(|error| RuntimeError::Host(format!("{}: {error}", path.display())))?;
     let rgba = decoded.to_rgba8();
     RgbaImage::new(rgba.width(), rgba.height(), rgba.into_raw())
         .map_err(|error| RuntimeError::Host(error.to_string()))
@@ -1627,7 +1626,6 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
         self.render_with_layers(frame, scene, &[], &[])
     }
 
-
     /// Render the real fight snapshot to the upper display and a compact control/status
     /// panel to the lower touchscreen. The game simulation remains single-source.
     pub fn render_fight_multi_display(
@@ -1702,14 +1700,7 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
             rect: Rect::new(0, 0, 320, 30),
             rgba: [35, 49, 72, 255],
         });
-        draw_text(
-            &mut bottom,
-            12,
-            9,
-            "STREET CHAVES",
-            [255, 224, 143, 255],
-            2,
-        );
+        draw_text(&mut bottom, 12, 9, "STREET CHAVES", [255, 224, 143, 255], 2);
         for player in 0..2 {
             let y = 44 + player as i32 * 48;
             let fighter = &frame.fighters[player];
@@ -1752,22 +1743,8 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
             rect: Rect::new(0, 146, 320, 2),
             rgba: [64, 82, 108, 255],
         });
-        draw_text(
-            &mut bottom,
-            12,
-            157,
-            "MOVE  D PAD",
-            [202, 220, 242, 255],
-            1,
-        );
-        draw_text(
-            &mut bottom,
-            12,
-            171,
-            "A PUNCH  B KICK",
-            [202, 220, 242, 255],
-            1,
-        );
+        draw_text(&mut bottom, 12, 157, "MOVE  D PAD", [202, 220, 242, 255], 1);
+        draw_text(&mut bottom, 12, 171, "A PUNCH  B KICK", [202, 220, 242, 255], 1);
         draw_text(
             &mut bottom,
             12,
