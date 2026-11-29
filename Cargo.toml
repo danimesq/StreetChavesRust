@@ -19,7 +19,8 @@ nintendo-3ds = ["dep:foundation-platform-3ds"]
 
 [dependencies]
 serde_json = "1"
-foundation-runtime = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "audio-worklet-deterministic-pcm-mixer", package = "foundation-runtime" }
+image = { version = "0.25", default-features = false, features = ["bmp", "png"] }
+foundation-runtime = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "feat/nintendo-3ds-platform-graphics", package = "foundation-runtime" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 foundation-platform-3ds = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "feat/nintendo-3ds-platform-graphics", package = "foundation-platform-3ds", features = ["ctru"], optional = true }
