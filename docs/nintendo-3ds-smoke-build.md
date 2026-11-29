@@ -137,3 +137,6 @@ A CCI .3ds image is a game-card container, but a test-target CCI is not a retail
 - [cargo-3ds](https://github.com/rust3ds/cargo-3ds)
 - [Makerom formats and target modes](https://github.com/3DSGuy/Project_CTR/blob/master/makerom/README.md)
 - [NCSD/CCI format](https://www.3dbrew.org/wiki/NCSD)
+
+
+Makerom test images are generated only if the CCI and CIA packaging step succeeds; the `.3dsx` artifact is uploaded first and remains available independently.
