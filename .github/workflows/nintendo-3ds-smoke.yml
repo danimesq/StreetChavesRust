@@ -14,6 +14,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "src/bin/street-chaves-3ds-smoke.rs"
+      - "scripts/**"
       - ".github/workflows/nintendo-3ds-smoke.yml"
   workflow_dispatch:
 
@@ -45,6 +46,13 @@ jobs:
       - name: Build StreetChaves Foundation consumer
         run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
 
+      - name: Upload StreetChaves .3dsx smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-chaves-3ds-smoke
+          path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
+          if-no-files-found: error
+
       - name: Build Makerom for test-target packages
         run: |
           git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git "$RUNNER_TEMP/Project_CTR"
@@ -64,9 +72,3 @@ jobs:
             dist/3ds-images/street-chaves-3ds-smoke.cia
           if-no-files-found: error
 
-      - name: Upload StreetChaves .3dsx smoke artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: street-chaves-3ds-smoke
-          path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
-          if-no-files-found: error
