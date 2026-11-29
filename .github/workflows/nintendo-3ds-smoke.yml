@@ -26,6 +26,16 @@ jobs:
       - name: Check out StreetChavesRust
         uses: actions/checkout@v4
 
+      - name: Check out canonical Pascal game assets
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/OpenStreetChaves
+          ref: e1b025c35ecbc2b14d8635564aafd23c2107d3d1
+          path: assets-source
+
+      - name: Stage original game resources into RomFS
+        run: bash scripts/stage-nintendo-3ds-romfs.sh "$GITHUB_WORKSPACE/assets-source" "$GITHUB_WORKSPACE/romfs"
+
       - name: Install bindgen Clang prerequisites
         run: |
           sudo apt-get update
@@ -52,6 +62,12 @@ jobs:
           name: street-chaves-3ds-smoke
           path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
           if-no-files-found: error
+
+      - name: Install 3DS RomFS builder
+        run: |
+          sudo dkp-pacman -S --needed --noconfirm 3dstools
+          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
+          command -v 3dstool
 
       - name: Build Makerom for test-target packages
         run: |

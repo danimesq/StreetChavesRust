@@ -108,9 +108,9 @@ See [WebAssembly host and Foundation builds](docs/webassembly-host-and-assets.md
 
 ## Nintendo 3DS playable smoke consumer
 
-The optional nintendo-3ds feature adds a StreetChaves consumer for the Foundation 3DS host. It runs the actual FightSimulation with a CPU-controlled opponent, renders the fight on the upper LCD and a live health/charge/control panel on the lower LCD, and can load local Pascal spritesheets and WAV banks from the SD card. L/R preview Quico's two local victory-voice variants when the original resource folder and DSP firmware are present. It contains no direct ctru/libctru or framebuffer code. See [the Nintendo 3DS build and runtime guide](docs/nintendo-3ds-smoke-build.md).
+The optional nintendo-3ds feature adds a StreetChaves consumer for the Foundation 3DS host. It runs the actual FightSimulation with a CPU-controlled opponent, renders the fight on the upper LCD and a live health/charge/control panel on the lower LCD, and loads the original Pascal spritesheets, stages, effects, music, sound banks and voice clips from the embedded RomFS. A matching SD-card folder can override those assets for modding. L/R preview Quico's two victory-voice variants when DSP firmware is available. The app and Foundation contain no direct framebuffer code. See [the Nintendo 3DS build and runtime guide](docs/nintendo-3ds-smoke-build.md).
 
-For test-target CCI (.3ds) and CIA packaging from the Rust target ELF, install Makerom and run [scripts/package-nintendo-3ds-images.sh](scripts/package-nintendo-3ds-images.sh) after the .3dsx build. These are homebrew/test-key packages, not retail-signed cartridges.
+The CI stages the canonical runtime tree from OpenStreetChaves into RomFS before the build, so the .3dsx, CCI .3ds and .cia all contain the original game assets. Desktop still reads external folders alongside the executable or via --game-root. Makerom test-target images are homebrew packages, not retail-signed cartridges.
 
 ## Native startup and fight executable
 

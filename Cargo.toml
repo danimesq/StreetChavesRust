@@ -40,3 +40,8 @@ required-features = ["native-foundation"]
 name = "street-chaves-3ds-smoke"
 path = "src/bin/street-chaves-3ds-smoke.rs"
 required-features = ["nintendo-3ds"]
+
+
+# cargo-3ds embeds this directory in the .3dsx executable.
+[package.metadata.cargo-3ds]
+romfs_dir = "romfs"

@@ -11,8 +11,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use street_chaves::input::Button;
     use street_chaves::native_foundation::FightPresentationHost;
 
-    // The original assets remain on the user's SD card, not in this repository.
-    const GAME_ROOT: &str = "sdmc:/3ds/StreetChaves/game";
+    // A user SD-card folder overrides the bundled, read-only assets for modding.
+    const SD_GAME_ROOT: &str = "sdmc:/3ds/StreetChaves/game";
+    const ROMFS_GAME_ROOT: &str = "romfs:/game";
 
     let host = ThreeDsHost::new()?;
     let mut presentation = FightPresentationHost::with_host(
@@ -29,8 +30,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fight.configure_cpu_opponent(true, 4);
     fight.set_cpu_campaign_phase(1);
 
-    let game_root = Path::new(GAME_ROOT);
-    if game_root.join("Dados/Recursos.ini").is_file() {
+    let sd_game_root = Path::new(SD_GAME_ROOT);
+    let romfs_game_root = Path::new(ROMFS_GAME_ROOT);
+    let game_root = if sd_game_root.join("Dados/Recursos.ini").is_file() {
+        Some((sd_game_root, "SD-card override"))
+    } else if romfs_game_root.join("Dados/Recursos.ini").is_file() {
+        Some((romfs_game_root, "bundled RomFS"))
+    } else {
+        None
+    };
+
+    if let Some((game_root, source)) = game_root {
+        eprintln!("Loading original Street Chaves resources from {source}: {}", game_root.display());
         let messages = presentation.load_original_game(game_root, 1, [1, 4], &mut fight, true);
         // Keep startup diagnostics available to a debugger without opening a
         // second console that would steal one of the LCD framebuffers.
@@ -38,8 +49,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!("{message}");
         }
     } else {
+        if let Some(error) = presentation.host().romfs_initialization_error() {
+            eprintln!("RomFS mount unavailable: {error}");
+        }
         eprintln!(
-            "Original game data not found at {GAME_ROOT}; using the built-in training stage and vector fighters."
+            "Original game data was not found in RomFS or at {SD_GAME_ROOT}; using the built-in training stage and vector fighters."
         );
     }
 

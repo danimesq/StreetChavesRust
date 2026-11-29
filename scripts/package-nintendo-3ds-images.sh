@@ -9,6 +9,8 @@
 #   CARGO_TARGET_DIR   Cargo target directory (default: ./target)
 #   STREET_CHAVES_BIN Binary name (default: street-chaves-3ds-smoke)
 #   MAKEROM            Makerom executable (default: makerom from PATH)
+#   3DSTOOL            RomFS builder (default: 3dstool from PATH)
+#   ROMFS_DIR          Staged RomFS directory (default: ./romfs)
 #   SMDH_PATH          Optional SMDH icon/metadata file
 #   BANNER_PATH        Optional BNR banner file
 #   OUTPUT_DIR         Output directory (default: ./dist/3ds-images)
@@ -22,6 +24,8 @@ readonly TARGET_ROOT="${CARGO_TARGET_DIR:-${REPO_ROOT}/target}"
 readonly TARGET_DIR="${TARGET_ROOT}/armv6k-nintendo-3ds/release"
 readonly OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/dist/3ds-images}"
 readonly MAKEROM_BIN="${MAKEROM:-makerom}"
+readonly ROMFS_DIR="${ROMFS_DIR:-${REPO_ROOT}/romfs}"
+readonly ROMFS_TOOL="${3DSTOOL:-3dstool}"
 
 log() {
     printf '[3ds-package] %s\n' "$*"
@@ -51,6 +55,12 @@ done
 command -v "${MAKEROM_BIN}" >/dev/null 2>&1 || die \
     "Makerom was not found. Install 3DSGuy/Project_CTR makerom and put it on PATH (or set MAKEROM=/path/to/makerom)."
 
+command -v "${ROMFS_TOOL}" >/dev/null 2>&1 || die \
+    "3dstool was not found. Install devkitPro 3dstools and put it on PATH (or set 3DSTOOL=/path/to/3dstool)."
+
+[[ -f "${ROMFS_DIR}/game/Dados/Recursos.ini" ]] || die \
+    "Bundled game resources are missing under ${ROMFS_DIR}/game. Run scripts/stage-nintendo-3ds-romfs.sh first."
+
 mkdir -p -- "${OUTPUT_DIR}"
 
 # Makerom accepts optional SMDH and banner files. cargo-3ds normally emits an
@@ -78,6 +88,11 @@ CIA_PATH="${OUTPUT_DIR}/${BIN_NAME}.cia"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf -- "${TEMP_DIR}"' EXIT
 RSF_PATH="${TEMP_DIR}/${BIN_NAME}.rsf"
+ROMFS_BIN="${ROMFS_BIN:-${TEMP_DIR}/romfs.bin}"
+
+log "Building RomFS from ${ROMFS_DIR}"
+"${ROMFS_TOOL}" -cvtf romfs "${ROMFS_BIN}" --romfs-dir "${ROMFS_DIR}"
+[[ -s "${ROMFS_BIN}" ]] || die "3dstool did not produce ${ROMFS_BIN}"
 
 # Makerom requires an RSF when it builds NCCH directly from an ELF, even when
 # -desc supplies the standard access-descriptor template. Keep only the
@@ -116,6 +131,7 @@ log "Creating test-target CCI/NCSD image: ${CCI_PATH}"
     -target t \
     -exefslogo \
     -elf "${ELF_PATH}" \
+    -romfs "${ROMFS_BIN}" \
     -desc app:4 \
     "${META_ARGS[@]}"
 
@@ -127,6 +143,7 @@ log "Creating test-target installable CIA: ${CIA_PATH}"
     -target t \
     -exefslogo \
     -elf "${ELF_PATH}" \
+    -romfs "${ROMFS_BIN}" \
     -desc app:4 \
     "${META_ARGS[@]}"
 
