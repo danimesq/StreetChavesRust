@@ -1744,7 +1744,14 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
             rgba: [64, 82, 108, 255],
         });
         draw_text(&mut bottom, 12, 157, "MOVE  D PAD", [202, 220, 242, 255], 1);
-        draw_text(&mut bottom, 12, 171, "A PUNCH  B KICK", [202, 220, 242, 255], 1);
+        draw_text(
+            &mut bottom,
+            12,
+            171,
+            "A PUNCH  B KICK",
+            [202, 220, 242, 255],
+            1,
+        );
         draw_text(
             &mut bottom,
             12,
