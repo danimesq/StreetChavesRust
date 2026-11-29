@@ -15,10 +15,15 @@ crate-type = ["rlib", "cdylib"]
 default = []
 native-foundation = ["foundation-runtime/native-sdl3"]
 web-foundation = ["foundation-runtime/web-canvas"]
+nintendo-3ds = ["dep:foundation-platform-3ds"]
 
 [dependencies]
 serde_json = "1"
-foundation-runtime = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "audio-worklet-deterministic-pcm-mixer", package = "foundation-runtime" }
+image = { version = "0.25", default-features = false, features = ["bmp", "png"] }
+foundation-runtime = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "feat/nintendo-3ds-platform-graphics", package = "foundation-runtime" }
+
+[target.'cfg(target_os = "horizon")'.dependencies]
+foundation-platform-3ds = { git = "https://github.com/danimesq/RustMultiConsoleFoundation", branch = "feat/nintendo-3ds-platform-graphics", package = "foundation-platform-3ds", features = ["ctru"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
@@ -30,3 +35,13 @@ js-sys = "0.3"
 name = "street-chaves-native"
 path = "src/bin/street-chaves-native.rs"
 required-features = ["native-foundation"]
+
+[[bin]]
+name = "street-chaves-3ds-smoke"
+path = "src/bin/street-chaves-3ds-smoke.rs"
+required-features = ["nintendo-3ds"]
+
+
+# cargo-3ds embeds this directory in the .3dsx executable.
+[package.metadata.cargo-3ds]
+romfs_dir = "romfs"

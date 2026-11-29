@@ -2,8 +2,9 @@
 //! StreetChaves owns INI parsing and sound IDs; Foundation owns WAV decode, mixer and device.
 
 use crate::fight_simulation::FightSimulation;
-use foundation_runtime::native_sdl::Sdl3Host;
-use foundation_runtime::{AudioClipId, AudioRequest, RuntimeError, RuntimeHost};
+use foundation_runtime::{
+    AudioClipId, AudioClipRegistrar, AudioRequest, RuntimeError, RuntimeHost,
+};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,9 +63,9 @@ impl FoundationAudioOutput {
         Some(index)
     }
 
-    fn add_wav(
+    fn add_wav<H: RuntimeHost + AudioClipRegistrar>(
         &mut self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         bank: AudioBankId,
         path: &Path,
         volume: i32,
@@ -72,7 +73,12 @@ impl FoundationAudioOutput {
     ) -> Option<usize> {
         let index = self.add_empty_slot(bank)?;
         if path.is_file() {
-            match host.load_wav(path, volume) {
+            match fs::read(path)
+                .map_err(|error| error.to_string())
+                .and_then(|bytes| {
+                    host.register_wav_bytes(&bytes, volume)
+                        .map_err(|error| error.to_string())
+                }) {
                 Ok(clip) => self.banks[bank.0].clips[index] = Some(clip),
                 Err(error) => warnings.push(format!("{}: {error}", path.display())),
             }
@@ -80,9 +86,9 @@ impl FoundationAudioOutput {
         Some(index)
     }
 
-    fn replace_wav(
+    fn replace_wav<H: RuntimeHost + AudioClipRegistrar>(
         &mut self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         bank: AudioBankId,
         index: usize,
         path: &Path,
@@ -101,7 +107,13 @@ impl FoundationAudioOutput {
         }
         self.banks[bank.0].clips[index] = None;
         if path.is_file() {
-            match host.load_wav(path, volume) {
+            let clip = fs::read(path)
+                .map_err(|error| error.to_string())
+                .and_then(|bytes| {
+                    host.register_wav_bytes(&bytes, volume)
+                        .map_err(|error| error.to_string())
+                });
+            match clip {
                 Ok(clip) => self.banks[bank.0].clips[index] = Some(clip),
                 Err(_) => return false,
             }
@@ -135,9 +147,9 @@ impl FoundationAudioOutput {
     }
 
     /// Read local resource INIs, preserving missing-file slots and Pascal's bank order.
-    pub fn load_pascal_resources(
+    pub fn load_pascal_resources<H: RuntimeHost + AudioClipRegistrar>(
         &mut self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         game_root: impl AsRef<Path>,
     ) -> PascalAudioLayout {
         let root = game_root.as_ref().to_path_buf();
@@ -238,9 +250,9 @@ impl FoundationAudioOutput {
         }
     }
 
-    pub fn load_fight_music(
+    pub fn load_fight_music<H: RuntimeHost + AudioClipRegistrar>(
         &mut self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         layout: &PascalAudioLayout,
         number: usize,
     ) -> bool {
@@ -281,25 +293,33 @@ impl FoundationAudioOutput {
         self.play(host, layout.effects, slot)
     }
 
-    pub fn play_menu_music(&self, host: &mut Sdl3Host, layout: &PascalAudioLayout) -> bool {
+    pub fn play_menu_music<H: RuntimeHost>(
+        &self,
+        host: &mut H,
+        layout: &PascalAudioLayout,
+    ) -> bool {
         self.play(host, layout.menu_music, 0)
     }
 
-    pub fn stop_menu_music(&self, host: &mut Sdl3Host, layout: &PascalAudioLayout) -> bool {
+    pub fn stop_menu_music<H: RuntimeHost>(
+        &self,
+        host: &mut H,
+        layout: &PascalAudioLayout,
+    ) -> bool {
         self.stop(host, layout.menu_music, 0)
     }
 
-    pub fn play_music(&self, host: &mut Sdl3Host, layout: &PascalAudioLayout) -> bool {
+    pub fn play_music<H: RuntimeHost>(&self, host: &mut H, layout: &PascalAudioLayout) -> bool {
         self.play(host, layout.music, 0)
     }
 
-    pub fn stop_music(&self, host: &mut Sdl3Host, layout: &PascalAudioLayout) -> bool {
+    pub fn stop_music<H: RuntimeHost>(&self, host: &mut H, layout: &PascalAudioLayout) -> bool {
         self.stop(host, layout.music, 0)
     }
 
-    pub fn play_victory_voice(
+    pub fn play_victory_voice<H: RuntimeHost>(
         &self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         layout: &PascalAudioLayout,
         index: usize,
     ) -> bool {

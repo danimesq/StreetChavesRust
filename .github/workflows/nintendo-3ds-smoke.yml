@@ -1,0 +1,104 @@
+name: Nintendo 3DS Foundation consumer smoke build
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/bin/street-chaves-3ds-smoke.rs"
+      - "scripts/**"
+      - ".github/workflows/nintendo-3ds-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/bin/street-chaves-3ds-smoke.rs"
+      - "scripts/**"
+      - ".github/workflows/nintendo-3ds-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  build-street-chaves-3ds:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - name: Check out StreetChavesRust
+        uses: actions/checkout@v4
+
+      - name: Check out canonical Pascal game assets
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/OpenStreetChaves
+          ref: e1b025c35ecbc2b14d8635564aafd23c2107d3d1
+          path: assets-source
+
+      - name: Stage original game resources into RomFS
+        run: bash scripts/stage-nintendo-3ds-romfs.sh "$GITHUB_WORKSPACE/assets-source" "$GITHUB_WORKSPACE/romfs"
+
+      - name: Install bindgen Clang prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev
+          LIBCLANG_SO="$(find /usr/lib/llvm-* -path '*/lib/libclang.so' -print -quit || true)"
+          if [ -n "$LIBCLANG_SO" ]; then
+            echo "LIBCLANG_PATH=$(dirname "$LIBCLANG_SO")" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Rust 3DS toolchain
+        uses: rust3ds/test-runner/setup@v1
+        with:
+          toolchain: nightly
+
+      - name: Check formatting
+        run: cargo fmt --package street-chaves-rust -- --check
+
+      - name: Install 3DS RomFS builder
+        run: |
+          sudo dkp-pacman -S --needed --noconfirm 3dstools
+          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
+          command -v 3dsxtool
+
+      - name: Build StreetChaves Foundation consumer
+        run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
+
+      - name: Upload StreetChaves .3dsx smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-chaves-3ds-smoke
+          path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
+          if-no-files-found: error
+
+      - name: Install standalone RomFS archive builder
+        run: |
+          VERSION=v1.2.6
+          ARCHIVE="$RUNNER_TEMP/3dstool_linux_x86_64.tar.gz"
+          INSTALL_DIR="$RUNNER_TEMP/3dstool"
+          mkdir -p "$INSTALL_DIR"
+          curl --fail --location --retry 3 "https://github.com/dnasdw/3dstool/releases/download/$VERSION/3dstool_linux_x86_64.tar.gz" --output "$ARCHIVE"
+          tar -xzf "$ARCHIVE" -C "$INSTALL_DIR"
+          TOOL_BIN="$(find "$INSTALL_DIR" -type f -name 3dstool -print -quit)"
+          test -n "$TOOL_BIN"
+          chmod +x "$TOOL_BIN"
+          "$TOOL_BIN" --help >/dev/null
+          echo "THREEDSTOOL=$TOOL_BIN" >> "$GITHUB_ENV"
+
+      - name: Build Makerom for test-target packages
+        run: |
+          git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git "$RUNNER_TEMP/Project_CTR"
+          make -C "$RUNNER_TEMP/Project_CTR/makerom" deps
+          make -C "$RUNNER_TEMP/Project_CTR/makerom"
+          echo "MAKEROM=$RUNNER_TEMP/Project_CTR/makerom/bin/makerom" >> "$GITHUB_ENV"
+
+      - name: Package CCI (.3ds) and CIA test images
+        run: bash scripts/package-nintendo-3ds-images.sh
+
+      - name: Upload Makerom test images
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-chaves-3ds-cci-cia-test-images
+          path: |
+            dist/3ds-images/street-chaves-3ds-smoke.3ds
+            dist/3ds-images/street-chaves-3ds-smoke.cia
+          if-no-files-found: error
+

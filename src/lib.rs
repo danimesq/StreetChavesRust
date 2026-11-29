@@ -11,11 +11,23 @@ use std::fmt;
 pub mod audio;
 
 /// Pascal resource-bank mapping delegated to Foundation's audio host.
-#[cfg(all(feature = "native-foundation", not(target_arch = "wasm32")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(
+        feature = "native-foundation",
+        all(feature = "nintendo-3ds", target_os = "horizon")
+    )
+))]
 pub mod audio_foundation;
 
 /// Native two-player fixed-step bridge and renderer consumer for Foundation SDL3.
-#[cfg(all(feature = "native-foundation", not(target_arch = "wasm32")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(
+        feature = "native-foundation",
+        all(feature = "nintendo-3ds", target_os = "horizon")
+    )
+))]
 pub mod native_foundation;
 
 /// Arcade credits, F1 settings and persisted P1 physical-key preferences.

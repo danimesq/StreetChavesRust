@@ -13,15 +13,17 @@ use crate::fight_simulation::{FightPresentationFrame, FightSimulation, FighterPr
 use crate::fixed_timestep::{FixedTimestepClock, TickBatch};
 use crate::input::{Button, Direction, InputEvent, InputFrame, InputSampler};
 use crate::startup_flow::{StartupPhase, StartupScreen};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "horizon")))]
 use foundation_runtime::native_sdl::Sdl3Host;
 #[cfg(target_arch = "wasm32")]
 use foundation_runtime::web::{Canvas2dHost, LoadedWebAssets};
 #[cfg(target_arch = "wasm32")]
 use foundation_runtime::{AudioClipId, AudioRequest};
 use foundation_runtime::{
-    DrawCommand, FrameOutput, PadDirection, PlayerInputSnapshot, PlayerOneKeyMap, Rect, RgbaImage,
-    RuntimeConfig, RuntimeError, RuntimeHost, TextureId, TextureRegistrar,
+    AudioClipRegistrar, DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput,
+    MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot,
+    PlayerOneKeyMap, Rect, RgbaImage, RuntimeConfig, RuntimeError, RuntimeHost, TextureId,
+    TextureRegistrar,
 };
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
@@ -99,37 +101,39 @@ pub struct FightPresentationHost<H: RuntimeHost + TextureRegistrar> {
     web_active_music: Option<AudioClipId>,
 }
 
-/// Native public host name retained for existing consumers.
-#[cfg(not(target_arch = "wasm32"))]
+/// Native SDL3 alias retained for existing desktop consumers.
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "horizon")))]
 pub type NativeFightHost = FightPresentationHost<Sdl3Host>;
 
 /// Browser public host name for the same presentation/simulation bridge.
 #[cfg(target_arch = "wasm32")]
 pub type WebFightHost = FightPresentationHost<Canvas2dHost>;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "horizon")))]
 impl FightPresentationHost<Sdl3Host> {
     pub fn new(config: RuntimeConfig) -> Result<Self, RuntimeError> {
         let host = Sdl3Host::new(config.clone())?;
         Self::with_host(host, config)
     }
-}
 
-#[cfg(not(target_arch = "wasm32"))]
-impl FightPresentationHost<Sdl3Host> {
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_bmp_texture(&mut self, path: impl AsRef<Path>) -> Result<TextureId, RuntimeError> {
         let image = Sdl3Host::load_bmp(path)?;
         self.host.register_texture(&image)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_png_texture(&mut self, path: impl AsRef<Path>) -> Result<TextureId, RuntimeError> {
         let image = Sdl3Host::load_png(path)?;
         self.host.register_texture(&image)
     }
+}
 
-    #[cfg(not(target_arch = "wasm32"))]
+/// Local Pascal asset loading shared by desktop SDL3 and the Nintendo 3DS host.
+///
+/// Files stay outside the repository and are read from the user's own game-data
+/// directory. The original BMP sheets are registered once as atlases; individual
+/// animation frames retain their source rectangles and INI pivots.
+#[cfg(not(target_arch = "wasm32"))]
+impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
     pub fn load_original_stage(
         &mut self,
         game_root: impl AsRef<Path>,
@@ -141,7 +145,7 @@ impl FightPresentationHost<Sdl3Host> {
             .get("Cenarios", "Arquivo")
             .unwrap_or("Cenarios/Cenario-##.bmp");
         let path = rooted_path(root, &numbered_path(pattern, usize::from(stage_number)));
-        let mut image = Sdl3Host::load_bmp(&path)?;
+        let mut image = load_rgba_image(&path)?;
         apply_white_color_key(&mut image);
         let texture = self.host.register_texture(&image)?;
         self.stage_size = (image.width, image.height);
@@ -150,8 +154,7 @@ impl FightPresentationHost<Sdl3Host> {
         Ok(())
     }
 
-    /// Loads a fighter's local Pascal sprite strip and its source INI pivot metadata.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Loads a fighter's local Pascal sprite strip and source INI pivot metadata.
     pub fn load_original_fighter(
         &mut self,
         game_root: impl AsRef<Path>,
@@ -197,13 +200,13 @@ impl FightPresentationHost<Sdl3Host> {
             .get("Lutadores", "Arquivo")
             .unwrap_or("Lutadores/C##.bmp");
         let sheet_path = rooted_path(root, &numbered_path(pattern, usize::from(character_id)));
-        let sheet = Sdl3Host::load_bmp(&sheet_path)?;
+        let mut atlas = load_rgba_image(&sheet_path)?;
         let centers = fighter_ini
             .section("CentroX")
             .into_iter()
             .filter_map(|(key, value)| Some((key.parse::<i32>().ok()?, value.parse::<i32>().ok()?)))
             .collect::<HashMap<_, _>>();
-        let frame_slices = split_pascal_sprite_sheet(&sheet)?;
+        let frame_slices = split_pascal_sprite_sheet(&atlas)?;
         if frame_slices.is_empty() {
             return Err(RuntimeError::Host(format!(
                 "{} has no Pascal-delimited sprite frames",
@@ -211,20 +214,19 @@ impl FightPresentationHost<Sdl3Host> {
             )));
         }
 
+        apply_white_color_key(&mut atlas);
+        let texture = self.host.register_texture(&atlas)?;
         let list_offset = if player == 0 { 0 } else { 50 };
         for (index, (start_x, frame_width)) in frame_slices.iter().copied().enumerate() {
             let frame_number = i32::try_from(index + 1)
                 .map_err(|_| RuntimeError::InvalidConfig("too many fighter sprite frames"))?;
-            let mut pixels = crop_rgba(&sheet, start_x, frame_width)?;
-            apply_white_color_key(&mut pixels);
-            let texture = self.host.register_texture(&pixels)?;
             self.sprite_frames.insert(
                 (character_id, list_offset + frame_number),
                 SpriteFrameMapping {
                     texture,
-                    source: Rect::new(0, 0, pixels.width, pixels.height),
-                    width: pixels.width,
-                    height: pixels.height,
+                    source: Rect::new(start_x as i32, 0, frame_width, atlas.height),
+                    width: frame_width,
+                    height: atlas.height,
                     center_x: centers.get(&frame_number).copied().unwrap_or(0),
                     sprite_height,
                 },
@@ -250,7 +252,6 @@ impl FightPresentationHost<Sdl3Host> {
         })
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_original_game_settings(&mut self, game_root: impl AsRef<Path>) {
         let ini = IniDocument::read(&game_root.as_ref().join("Dados/Jogo.ini"));
         self.damage_level = ini
@@ -260,8 +261,12 @@ impl FightPresentationHost<Sdl3Host> {
             .unwrap_or(0.9)
             .clamp(0.3, 2.0);
     }
+}
 
-    #[cfg(not(target_arch = "wasm32"))]
+/// Pascal audio bank loading is generic over Foundation hosts. SDL3 and NDSP
+/// use the same decoder, sample-rate conversion, sound IDs and INI volumes.
+#[cfg(not(target_arch = "wasm32"))]
+impl<H: RuntimeHost + TextureRegistrar + AudioClipRegistrar> FightPresentationHost<H> {
     pub fn load_pascal_audio(&mut self, game_root: impl AsRef<Path>) -> PascalAudioLayout {
         let layout = self.audio.load_pascal_resources(&mut self.host, game_root);
         self.audio_layout = Some(layout.clone());
@@ -269,7 +274,6 @@ impl FightPresentationHost<Sdl3Host> {
     }
 
     /// Load Pascal sound banks once, then start the original embedded menu loop.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn start_menu_audio(&mut self, game_root: impl AsRef<Path>) -> bool {
         if self.audio_layout.is_none() {
             self.load_pascal_audio(game_root);
@@ -280,8 +284,6 @@ impl FightPresentationHost<Sdl3Host> {
         self.audio.play_menu_music(&mut self.host, layout)
     }
 
-    /// Select a fight music track without rebuilding the effect and victory banks.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_menu_audio(&mut self) -> bool {
         let Some(layout) = self.audio_layout.as_ref() else {
             return false;
@@ -289,7 +291,6 @@ impl FightPresentationHost<Sdl3Host> {
         self.audio.stop_menu_music(&mut self.host, layout)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn play_selected_fight_music(&mut self, track: usize) -> bool {
         let Some(layout) = self.audio_layout.as_ref() else {
             return false;
@@ -303,7 +304,6 @@ impl FightPresentationHost<Sdl3Host> {
         self.audio.play_music(&mut self.host, layout)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_original_music(&mut self) -> bool {
         let Some(layout) = self.audio_layout.as_ref() else {
             return false;
@@ -312,7 +312,6 @@ impl FightPresentationHost<Sdl3Host> {
     }
 
     /// Play the F1 one-based sound preview slot (zero means disabled).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn play_sound_test(&mut self, one_based_slot: u8) -> bool {
         if one_based_slot == 0 {
             return false;
@@ -328,7 +327,6 @@ impl FightPresentationHost<Sdl3Host> {
     }
 
     /// Pascal victory bank order is fighter-first, then A/B voice variant.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn play_victory_voice(&mut self, character_id: u8, variant: u8) -> bool {
         if character_id == 0 || !(1..=2).contains(&variant) {
             return false;
@@ -340,17 +338,7 @@ impl FightPresentationHost<Sdl3Host> {
         self.audio.play_victory_voice(&mut self.host, layout, index)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn play_pending_fight_sound(&mut self, fight: &mut FightSimulation) -> bool {
-        let Some(layout) = self.audio_layout.as_ref() else {
-            return false;
-        };
-        self.audio
-            .play_pending_fight_sound(&mut self.host, layout, fight)
-    }
-
     /// Loads original local assets after character select. Missing assets stay diagnostics.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_original_game(
         &mut self,
         game_root: impl AsRef<Path>,
@@ -381,6 +369,7 @@ impl FightPresentationHost<Sdl3Host> {
                 Err(error) => messages.push(format!("P{} fighter assets: {error}", player + 1)),
             }
         }
+
         if load_audio {
             let layout = if let Some(layout) = self.audio_layout.as_ref() {
                 layout.clone()
@@ -388,7 +377,6 @@ impl FightPresentationHost<Sdl3Host> {
                 self.load_pascal_audio(root)
             };
             messages.extend(layout.warnings.iter().cloned());
-            // Starting the menu track here would be incorrect: this point is already the fight.
             let scenario_ini = IniDocument::read(
                 &root.join(format!("Dados/Cenarios/Cenario-{stage_number:02}.ini")),
             );
@@ -402,6 +390,7 @@ impl FightPresentationHost<Sdl3Host> {
                 }
             }
         }
+
         if self.effect_frames.is_empty() {
             let resources = IniDocument::read(&root.join("Dados/Recursos.ini"));
             let pattern = resources
@@ -417,7 +406,7 @@ impl FightPresentationHost<Sdl3Host> {
                 if !path.is_file() {
                     break;
                 }
-                match Sdl3Host::load_bmp(&path) {
+                match load_rgba_image(&path) {
                     Ok(mut image) => {
                         apply_white_color_key(&mut image);
                         match self.host.register_texture(&image) {
@@ -442,9 +431,24 @@ impl FightPresentationHost<Sdl3Host> {
                 self.effect_frames.len()
             ));
         }
+
         self.diagnostics.extend(messages.iter().cloned());
         messages
     }
+
+    /// Play a numbered, user-supplied voice from Pascal's victory bank.
+    pub fn play_quico_voice_preview(&mut self, variant: u8) -> bool {
+        self.play_victory_voice(4, variant)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn load_rgba_image(path: &Path) -> Result<RgbaImage, RuntimeError> {
+    let decoded = image::open(path)
+        .map_err(|error| RuntimeError::Host(format!("{}: {error}", path.display())))?;
+    let rgba = decoded.to_rgba8();
+    RgbaImage::new(rgba.width(), rgba.height(), rgba.into_raw())
+        .map_err(|error| RuntimeError::Host(error.to_string()))
 }
 
 impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
@@ -1620,6 +1624,172 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
         scene: &[DrawCommand],
     ) -> Result<(), RuntimeError> {
         self.render_with_layers(frame, scene, &[], &[])
+    }
+
+    /// Render the real fight snapshot to the upper display and a compact control/status
+    /// panel to the lower touchscreen. The game simulation remains single-source.
+    pub fn render_fight_multi_display(
+        &mut self,
+        fight: &FightSimulation,
+        scene: &[DrawCommand],
+    ) -> Result<(), RuntimeError>
+    where
+        H: MultiDisplayRuntimeHost,
+    {
+        let frame = fight.presentation_frame();
+        let (behind, foreground) = split_effect_draw_commands(
+            &fight.last_report().effects.render_snapshots,
+            &self.effect_frames,
+            frame.camera_x,
+            self.arcade_settings.blood,
+        );
+
+        let mut top = Vec::with_capacity(scene.len() + 800);
+        top.push(DrawCommand::Clear {
+            rgba: [12, 18, 30, 255],
+        });
+        if let Some(texture) = self.stage_texture {
+            top.push(DrawCommand::Texture {
+                texture,
+                source: None,
+                destination: Rect::new(
+                    -(frame.camera_x.round() as i32),
+                    0,
+                    self.stage_size.0,
+                    self.stage_size.1,
+                ),
+                flip_horizontal: false,
+            });
+        } else {
+            append_training_stage(
+                &mut top,
+                self.logical_width,
+                self.logical_height,
+                frame.camera_x,
+            );
+        }
+        top.extend_from_slice(scene);
+        top.extend_from_slice(&behind);
+        for fighter in &frame.fighters {
+            append_fighter(&mut top, fighter, frame.camera_x, &self.sprite_frames);
+        }
+        top.extend_from_slice(&foreground);
+        append_hud(
+            &mut top,
+            self.logical_width,
+            self.logical_height,
+            &frame,
+            &self.fighter_names,
+            self.arcade_settings,
+            self.credits,
+        );
+        if self.arcade_settings.flash && frame.screen_flash > 0 {
+            top.push(DrawCommand::Rect {
+                rect: Rect::new(0, 0, self.logical_width, self.logical_height),
+                rgba: [255, 255, 255, frame.screen_flash.saturating_mul(8)],
+            });
+        }
+
+        // The lower LCD is intentionally a different view: live health/power,
+        // player labels, the CPU state and a small control legend.
+        let mut bottom = Vec::with_capacity(128);
+        bottom.push(DrawCommand::Clear {
+            rgba: [13, 20, 34, 255],
+        });
+        bottom.push(DrawCommand::Rect {
+            rect: Rect::new(0, 0, 320, 30),
+            rgba: [35, 49, 72, 255],
+        });
+        draw_text(&mut bottom, 12, 9, "STREET CHAVES", [255, 224, 143, 255], 2);
+        for player in 0..2 {
+            let y = 44 + player as i32 * 48;
+            let fighter = &frame.fighters[player];
+            draw_text(
+                &mut bottom,
+                12,
+                y,
+                &format!("P{} {}", player + 1, self.fighter_names[player]),
+                [230, 236, 244, 255],
+                1,
+            );
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 13, 140, 8),
+                rgba: [48, 55, 68, 255],
+            });
+            let health = (140.0 * fighter.health.clamp(0.0, 125.0) / 125.0) as u32;
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 13, health, 8),
+                rgba: if player == 0 {
+                    [74, 190, 116, 255]
+                } else {
+                    [70, 148, 232, 255]
+                },
+            });
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 26, 90, 4),
+                rgba: [48, 55, 68, 255],
+            });
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(
+                    12,
+                    y + 26,
+                    (90.0 * fighter.charge_power.clamp(0.0, 102.0) / 102.0) as u32,
+                    4,
+                ),
+                rgba: [230, 176, 70, 255],
+            });
+        }
+        bottom.push(DrawCommand::Rect {
+            rect: Rect::new(0, 146, 320, 2),
+            rgba: [64, 82, 108, 255],
+        });
+        draw_text(&mut bottom, 12, 157, "MOVE  D PAD", [202, 220, 242, 255], 1);
+        draw_text(
+            &mut bottom,
+            12,
+            171,
+            "A PUNCH  B KICK",
+            [202, 220, 242, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            185,
+            "X STRONG  Y SPECIAL",
+            [202, 220, 242, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            203,
+            "L/R QUICO VOICE PREVIEW",
+            [255, 224, 143, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            224,
+            &format!("TICK {}", frame.tick_index),
+            [160, 181, 205, 255],
+            1,
+        );
+
+        self.host.present_displays(&MultiDisplayFrameOutput {
+            displays: vec![
+                DisplayFrameOutput {
+                    display: DisplayId::PRIMARY,
+                    draw_commands: top,
+                },
+                DisplayFrameOutput {
+                    display: DisplayId::SECONDARY,
+                    draw_commands: bottom,
+                },
+            ],
+            audio: Vec::new(),
+        })
     }
 
     fn render_with_layers(
