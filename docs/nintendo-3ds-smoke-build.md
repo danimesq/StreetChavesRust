@@ -64,6 +64,12 @@ Install devkitPro's 3DS toolchain and Rust3DS tooling:
 
 ~~~sh
 sudo dkp-pacman -S 3ds-dev 3dstools
+
+# 3dstools supplies 3dsxtool (used by cargo-3ds for the .3dsx).
+# Makerom's separate RomFS archive step uses dnasdw/3dstool v1.2.6:
+curl -fL https://github.com/dnasdw/3dstool/releases/download/v1.2.6/3dstool_linux_x86_64.tar.gz -o /tmp/3dstool.tar.gz
+mkdir -p /tmp/3dstool && tar -xzf /tmp/3dstool.tar.gz -C /tmp/3dstool
+export THREEDSTOOL="$(find /tmp/3dstool -type f -name 3dstool -print -quit)"
 rustup toolchain install nightly
 cargo install --locked cargo-3ds
 ~~~
@@ -129,7 +135,7 @@ dist/3ds-images/street-chaves-3ds-smoke.3ds
 dist/3ds-images/street-chaves-3ds-smoke.cia
 ~~~
 
-The helper first builds a RomFS binary from the staged romfs/ directory with 3dstool, then passes that binary to Makerom with -romfs for both CCI and CIA outputs. The CI also builds Makerom and 3dstool, and uploads the .3dsx, .3ds and .cia artifacts. It can optionally use the SMDH metadata emitted alongside the ELF and a caller-supplied banner BNR.
+The helper first builds a RomFS binary from the staged romfs/ directory with dnasdw/3dstool (separate from devkitPro's 3dstools/3dsxtool package), then passes that binary to Makerom with -romfs for both CCI and CIA outputs. The CI also builds Makerom and 3dstool, and uploads the .3dsx, .3ds and .cia artifacts. It can optionally use the SMDH metadata emitted alongside the ELF and a caller-supplied banner BNR.
 
 A CCI .3ds image is a game-card container, but a test-target CCI is not a retail-signed Nintendo cartridge. Makerom documents the retail target as incomplete; this flow does not create production-signed game cards or authorize writing to a factory cartridge. For normal homebrew use, .3dsx remains the simplest route; a test-target CIA is the installable-package route for an appropriately configured homebrew environment.
 

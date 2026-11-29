@@ -9,7 +9,7 @@
 #   CARGO_TARGET_DIR   Cargo target directory (default: ./target)
 #   STREET_CHAVES_BIN Binary name (default: street-chaves-3ds-smoke)
 #   MAKEROM            Makerom executable (default: makerom from PATH)
-#   3DSTOOL            RomFS builder (default: 3dstool from PATH)
+#   THREEDSTOOL        Standalone RomFS builder (default: 3dstool from PATH)
 #   ROMFS_DIR          Staged RomFS directory (default: ./romfs)
 #   SMDH_PATH          Optional SMDH icon/metadata file
 #   BANNER_PATH        Optional BNR banner file
@@ -25,7 +25,7 @@ readonly TARGET_DIR="${TARGET_ROOT}/armv6k-nintendo-3ds/release"
 readonly OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/dist/3ds-images}"
 readonly MAKEROM_BIN="${MAKEROM:-makerom}"
 readonly ROMFS_DIR="${ROMFS_DIR:-${REPO_ROOT}/romfs}"
-readonly ROMFS_TOOL="${3DSTOOL:-3dstool}"
+readonly ROMFS_TOOL="${THREEDSTOOL:-3dstool}"
 
 log() {
     printf '[3ds-package] %s\n' "$*"

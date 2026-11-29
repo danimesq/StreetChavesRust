@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo dkp-pacman -S --needed --noconfirm 3dstools
           echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
-          command -v 3dstool
+          command -v 3dsxtool
 
       - name: Build StreetChaves Foundation consumer
         run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
@@ -68,6 +68,22 @@ jobs:
           name: street-chaves-3ds-smoke
           path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
           if-no-files-found: error
+
+      - name: Install standalone RomFS archive builder
+        run: |
+          VERSION=v1.2.6
+          ARCHIVE="$RUNNER_TEMP/3dstool_linux_x86_64.tar.gz"
+          INSTALL_DIR="$RUNNER_TEMP/3dstool"
+          mkdir -p "$INSTALL_DIR"
+          curl --fail --location --retry 3 \\
+            "https://github.com/dnasdw/3dstool/releases/download/$VERSION/3dstool_linux_x86_64.tar.gz" \\
+            --output "$ARCHIVE"
+          tar -xzf "$ARCHIVE" -C "$INSTALL_DIR"
+          TOOL_BIN="$(find "$INSTALL_DIR" -type f -name 3dstool -print -quit)"
+          test -n "$TOOL_BIN"
+          chmod +x "$TOOL_BIN"
+          "$TOOL_BIN" --help >/dev/null
+          echo "THREEDSTOOL=$TOOL_BIN" >> "$GITHUB_ENV"
 
       - name: Build Makerom for test-target packages
         run: |
