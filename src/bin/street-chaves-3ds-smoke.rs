@@ -41,7 +41,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     if let Some((game_root, source)) = game_root {
-        eprintln!("Loading original Street Chaves resources from {source}: {}", game_root.display());
+        eprintln!(
+            "Loading original Street Chaves resources from {source}: {}",
+            game_root.display()
+        );
         let messages = presentation.load_original_game(game_root, 1, [1, 4], &mut fight, true);
         // Keep startup diagnostics available to a debugger without opening a
         // second console that would steal one of the LCD framebuffers.

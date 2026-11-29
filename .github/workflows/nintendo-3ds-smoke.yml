@@ -53,6 +53,12 @@ jobs:
       - name: Check formatting
         run: cargo fmt --package street-chaves-rust -- --check
 
+      - name: Install 3DS RomFS builder
+        run: |
+          sudo dkp-pacman -S --needed --noconfirm 3dstools
+          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
+          command -v 3dstool
+
       - name: Build StreetChaves Foundation consumer
         run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
 
@@ -62,12 +68,6 @@ jobs:
           name: street-chaves-3ds-smoke
           path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
           if-no-files-found: error
-
-      - name: Install 3DS RomFS builder
-        run: |
-          sudo dkp-pacman -S --needed --noconfirm 3dstools
-          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
-          command -v 3dstool
 
       - name: Build Makerom for test-target packages
         run: |
