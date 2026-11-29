@@ -317,9 +317,9 @@ impl FoundationAudioOutput {
         self.stop(host, layout.music, 0)
     }
 
-    pub fn play_victory_voice(
+    pub fn play_victory_voice<H: RuntimeHost>(
         &self,
-        host: &mut Sdl3Host,
+        host: &mut H,
         layout: &PascalAudioLayout,
         index: usize,
     ) -> bool {
