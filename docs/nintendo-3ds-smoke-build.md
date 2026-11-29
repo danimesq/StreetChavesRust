@@ -1,6 +1,13 @@
 # 🌈 StreetChavesRust Nintendo 3DS Foundation smoke build
 
-**Status:** platform-consumer smoke application. This is not yet the complete StreetChaves game port.
+**Status:** consumer smoke application; CI cross-build verified. This is not yet the complete StreetChaves game port.
+
+**Build evidence (2026-11-28):** the dedicated GitHub Actions consumer cross-build completed successfully for `armv6k-nintendo-3ds` and uploaded `street-chaves-3ds-smoke`. This verifies that StreetChavesRust can consume the Foundation 3DS host and produce a valid `.3dsx`. It does not mean the complete fighting game is ported or that the result has been run on physical hardware.
+
+- [Successful StreetChaves 3DS consumer build](https://github.com/danimesq/StreetChavesRust/actions/runs/46206596488)
+
+For a manual SD-card test, copy the downloaded `street-chaves-3ds-smoke.3dsx` to a folder such as `sd:/3ds/StreetChavesRust/` and launch it through Homebrew Launcher. Press START to exit. The audio backend is intentionally unavailable in this slice, so no DSP firmware is required.
+
 
 ## 🌈 Boundary
 
