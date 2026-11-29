@@ -20,8 +20,9 @@ use foundation_runtime::web::{Canvas2dHost, LoadedWebAssets};
 #[cfg(target_arch = "wasm32")]
 use foundation_runtime::{AudioClipId, AudioRequest};
 use foundation_runtime::{
-    AudioClipRegistrar, DisplayFrameOutput, DrawCommand, FrameOutput, MultiDisplayFrameOutput,
-    MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot, PlayerOneKeyMap, Rect, RgbaImage,
+    AudioClipRegistrar, DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput,
+    MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot,
+    PlayerOneKeyMap, Rect, RgbaImage,
     RuntimeConfig, RuntimeError, RuntimeHost, TextureId, TextureRegistrar,
 };
 use std::collections::HashMap;
@@ -1624,6 +1625,187 @@ impl<H: RuntimeHost + TextureRegistrar> FightPresentationHost<H> {
         scene: &[DrawCommand],
     ) -> Result<(), RuntimeError> {
         self.render_with_layers(frame, scene, &[], &[])
+    }
+
+
+    /// Render the real fight snapshot to the upper display and a compact control/status
+    /// panel to the lower touchscreen. The game simulation remains single-source.
+    pub fn render_fight_multi_display(
+        &mut self,
+        fight: &FightSimulation,
+        scene: &[DrawCommand],
+    ) -> Result<(), RuntimeError>
+    where
+        H: MultiDisplayRuntimeHost,
+    {
+        let frame = fight.presentation_frame();
+        let (behind, foreground) = split_effect_draw_commands(
+            &fight.last_report().effects.render_snapshots,
+            &self.effect_frames,
+            frame.camera_x,
+            self.arcade_settings.blood,
+        );
+
+        let mut top = Vec::with_capacity(scene.len() + 800);
+        top.push(DrawCommand::Clear {
+            rgba: [12, 18, 30, 255],
+        });
+        if let Some(texture) = self.stage_texture {
+            top.push(DrawCommand::Texture {
+                texture,
+                source: None,
+                destination: Rect::new(
+                    -(frame.camera_x.round() as i32),
+                    0,
+                    self.stage_size.0,
+                    self.stage_size.1,
+                ),
+                flip_horizontal: false,
+            });
+        } else {
+            append_training_stage(
+                &mut top,
+                self.logical_width,
+                self.logical_height,
+                frame.camera_x,
+            );
+        }
+        top.extend_from_slice(scene);
+        top.extend_from_slice(&behind);
+        for fighter in &frame.fighters {
+            append_fighter(&mut top, fighter, frame.camera_x, &self.sprite_frames);
+        }
+        top.extend_from_slice(&foreground);
+        append_hud(
+            &mut top,
+            self.logical_width,
+            self.logical_height,
+            &frame,
+            &self.fighter_names,
+            self.arcade_settings,
+            self.credits,
+        );
+        if self.arcade_settings.flash && frame.screen_flash > 0 {
+            top.push(DrawCommand::Rect {
+                rect: Rect::new(0, 0, self.logical_width, self.logical_height),
+                rgba: [255, 255, 255, frame.screen_flash.saturating_mul(8)],
+            });
+        }
+
+        // The lower LCD is intentionally a different view: live health/power,
+        // player labels, the CPU state and a small control legend.
+        let mut bottom = Vec::with_capacity(128);
+        bottom.push(DrawCommand::Clear {
+            rgba: [13, 20, 34, 255],
+        });
+        bottom.push(DrawCommand::Rect {
+            rect: Rect::new(0, 0, 320, 30),
+            rgba: [35, 49, 72, 255],
+        });
+        draw_text(
+            &mut bottom,
+            12,
+            9,
+            "STREET CHAVES",
+            [255, 224, 143, 255],
+            2,
+        );
+        for player in 0..2 {
+            let y = 44 + player as i32 * 48;
+            let fighter = &frame.fighters[player];
+            draw_text(
+                &mut bottom,
+                12,
+                y,
+                &format!("P{} {}", player + 1, self.fighter_names[player]),
+                [230, 236, 244, 255],
+                1,
+            );
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 13, 140, 8),
+                rgba: [48, 55, 68, 255],
+            });
+            let health = (140.0 * fighter.health.clamp(0.0, 125.0) / 125.0) as u32;
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 13, health, 8),
+                rgba: if player == 0 {
+                    [74, 190, 116, 255]
+                } else {
+                    [70, 148, 232, 255]
+                },
+            });
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(12, y + 26, 90, 4),
+                rgba: [48, 55, 68, 255],
+            });
+            bottom.push(DrawCommand::Rect {
+                rect: Rect::new(
+                    12,
+                    y + 26,
+                    (90.0 * fighter.charge_power.clamp(0.0, 102.0) / 102.0) as u32,
+                    4,
+                ),
+                rgba: [230, 176, 70, 255],
+            });
+        }
+        bottom.push(DrawCommand::Rect {
+            rect: Rect::new(0, 146, 320, 2),
+            rgba: [64, 82, 108, 255],
+        });
+        draw_text(
+            &mut bottom,
+            12,
+            157,
+            "MOVE  D PAD",
+            [202, 220, 242, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            171,
+            "A PUNCH  B KICK",
+            [202, 220, 242, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            185,
+            "X STRONG  Y SPECIAL",
+            [202, 220, 242, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            203,
+            "L/R QUICO VOICE PREVIEW",
+            [255, 224, 143, 255],
+            1,
+        );
+        draw_text(
+            &mut bottom,
+            12,
+            224,
+            &format!("TICK {}", frame.tick_index),
+            [160, 181, 205, 255],
+            1,
+        );
+
+        self.host.present_displays(&MultiDisplayFrameOutput {
+            displays: vec![
+                DisplayFrameOutput {
+                    display: DisplayId::PRIMARY,
+                    draw_commands: top,
+                },
+                DisplayFrameOutput {
+                    display: DisplayId::SECONDARY,
+                    draw_commands: bottom,
+                },
+            ],
+            audio: Vec::new(),
+        })
     }
 
     fn render_with_layers(
