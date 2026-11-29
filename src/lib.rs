@@ -11,7 +11,13 @@ use std::fmt;
 pub mod audio;
 
 /// Pascal resource-bank mapping delegated to Foundation's audio host.
-#[cfg(all(not(target_arch = "wasm32"), any(feature = "native-foundation", all(feature = "nintendo-3ds", target_os = "horizon"))))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(
+        feature = "native-foundation",
+        all(feature = "nintendo-3ds", target_os = "horizon")
+    )
+))]
 pub mod audio_foundation;
 
 /// Native two-player fixed-step bridge and renderer consumer for Foundation SDL3.
