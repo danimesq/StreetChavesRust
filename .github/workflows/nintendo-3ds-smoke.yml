@@ -7,6 +7,7 @@ on:
       - "Cargo.lock"
       - "src/bin/street-chaves-3ds-smoke.rs"
       - "scripts/**"
+      - "Foundation3dsPackage.toml"
       - ".github/workflows/nintendo-3ds-smoke.yml"
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - "Cargo.lock"
       - "src/bin/street-chaves-3ds-smoke.rs"
       - "scripts/**"
+      - "Foundation3dsPackage.toml"
       - ".github/workflows/nintendo-3ds-smoke.yml"
   workflow_dispatch:
 
@@ -25,6 +27,13 @@ jobs:
     steps:
       - name: Check out StreetChavesRust
         uses: actions/checkout@v4
+
+      - name: Check out Foundation packaging implementation
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/RustMultiConsoleFoundation
+          ref: feat/foundation-3ds-cci-cia-packaging
+          path: RustMultiConsoleFoundation
 
       - name: Check out canonical Pascal game assets
         uses: actions/checkout@v4
@@ -53,23 +62,23 @@ jobs:
       - name: Check formatting
         run: cargo fmt --package street-chaves-rust -- --check
 
-      - name: Install 3DS RomFS builder
+      - name: Install devkitPro 3DS tools
         run: |
           sudo dkp-pacman -S --needed --noconfirm 3dstools
           echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
           command -v 3dsxtool
 
-      - name: Build StreetChaves Foundation consumer
+      - name: Build StreetChaves .3dsx and target ELF
         run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
 
-      - name: Upload StreetChaves .3dsx smoke artifact
+      - name: Upload independent .3dsx artifact
         uses: actions/upload-artifact@v4
         with:
           name: street-chaves-3ds-smoke
           path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
           if-no-files-found: error
 
-      - name: Install standalone RomFS archive builder
+      - name: Install dnasdw/3dstool
         run: |
           VERSION=v1.2.6
           ARCHIVE="$RUNNER_TEMP/3dstool_linux_x86_64.tar.gz"
@@ -83,17 +92,19 @@ jobs:
           "$TOOL_BIN" --help >/dev/null
           echo "THREEDSTOOL=$TOOL_BIN" >> "$GITHUB_ENV"
 
-      - name: Build Makerom for test-target packages
+      - name: Build Makerom
         run: |
           git clone --depth 1 https://github.com/3DSGuy/Project_CTR.git "$RUNNER_TEMP/Project_CTR"
           make -C "$RUNNER_TEMP/Project_CTR/makerom" deps
           make -C "$RUNNER_TEMP/Project_CTR/makerom"
           echo "MAKEROM=$RUNNER_TEMP/Project_CTR/makerom/bin/makerom" >> "$GITHUB_ENV"
 
-      - name: Package CCI (.3ds) and CIA test images
+      - name: Package CCI and CIA through Foundation
+        env:
+          FOUNDATION_CHECKOUT: ${{ github.workspace }}/RustMultiConsoleFoundation
         run: bash scripts/package-nintendo-3ds-images.sh
 
-      - name: Upload Makerom test images
+      - name: Upload Foundation-generated test images
         uses: actions/upload-artifact@v4
         with:
           name: street-chaves-3ds-cci-cia-test-images
@@ -101,4 +112,3 @@ jobs:
             dist/3ds-images/street-chaves-3ds-smoke.3ds
             dist/3ds-images/street-chaves-3ds-smoke.cia
           if-no-files-found: error
-
