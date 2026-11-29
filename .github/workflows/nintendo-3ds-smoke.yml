@@ -1,0 +1,43 @@
+name: Nintendo 3DS Foundation consumer smoke build
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/bin/street-chaves-3ds-smoke.rs"
+      - ".github/workflows/nintendo-3ds-smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/bin/street-chaves-3ds-smoke.rs"
+      - ".github/workflows/nintendo-3ds-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  build-street-chaves-3ds:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - name: Check out StreetChavesRust
+        uses: actions/checkout@v4
+
+      - name: Install Rust 3DS toolchain
+        uses: rust3ds/test-runner/setup@v1
+        with:
+          toolchain: nightly
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Build StreetChaves Foundation consumer
+        run: cargo 3ds build --bin street-chaves-3ds-smoke --features nintendo-3ds --release
+
+      - name: Upload StreetChaves .3dsx smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-chaves-3ds-smoke
+          path: target/armv6k-nintendo-3ds/release/street-chaves-3ds-smoke.3dsx
+          if-no-files-found: error
